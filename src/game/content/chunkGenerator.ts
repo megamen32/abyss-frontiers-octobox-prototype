@@ -133,12 +133,12 @@ export class ChunkGenerator {
         min: [obstacle.bounds.min.x, obstacle.bounds.min.y, obstacle.bounds.min.z] as [number, number, number],
         max: [obstacle.bounds.max.x, obstacle.bounds.max.y, obstacle.bounds.max.z] as [number, number, number],
       }));
-    const useSurfaceNet = terrainStyle === 'rounded_cluster' || terrainStyle === 'sparse_boulders';
+    const useSurfaceNet = terrainStyle !== 'megacube';
     const surfaceMeshData = useSurfaceNet
       ? buildSurfaceNetStaticMesh(staticMeshBoxes, [bounds.min.x, bounds.min.y, bounds.min.z], {
         step: GAME_CONFIG.world.meshStepNear,
-        rounding: terrainStyle === 'rounded_cluster' ? 3.2 : 2.4,
-        noise: terrainStyle === 'rounded_cluster' ? 1.25 : 0.75,
+        rounding: terrainStyle === 'rounded_cluster' ? 3.4 : terrainStyle === 'mixed' ? 2.8 : 2.4,
+        noise: terrainStyle === 'rounded_cluster' ? 1.35 : terrainStyle === 'mixed' ? 0.95 : 0.75,
       })
       : undefined;
     const staticMeshData = surfaceMeshData && surfaceMeshData.indices.length > 0
@@ -219,13 +219,14 @@ function terrainStyleForChunk(coord: ChunkCoord, seed: number, bounds: ChunkData
   }
   const r = ((hash >>> 0) % 10000) / 10000;
   if (depth < GAME_CONFIG.world.chunkSize * 1.5) {
-    if (r < 0.55) return 'mixed';
-    if (r < 0.82) return 'megacube';
+    if (r < 0.18) return 'mixed';
+    if (r < 0.28) return 'megacube';
+    if (r < 0.72) return 'rounded_cluster';
     return 'sparse_boulders';
   }
-  if (r < 0.34) return 'megacube';
-  if (r < 0.7) return 'mixed';
-  if (r < 0.9) return 'rounded_cluster';
+  if (r < 0.12) return 'megacube';
+  if (r < 0.36) return 'mixed';
+  if (r < 0.84) return 'rounded_cluster';
   return 'sparse_boulders';
 }
 
