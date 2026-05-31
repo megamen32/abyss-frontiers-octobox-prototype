@@ -10,7 +10,6 @@ import { buildAdjacency, buildNavigableSet, ensurePortalConnectivity, type Adjac
 import { placeObstacles } from './obstacles';
 import { placeLoot } from './loot';
 import { placeMines } from './mines';
-import { buildGreedyStaticMesh } from './greedyMesher';
 import { detectCaveChunk, generateCaveChunkData } from './caveSystem';
 import { wrapChunkCoord } from '../utils/worldTopology';
 
@@ -125,15 +124,11 @@ export class ChunkGenerator {
       }
     }
     const staticMeshStart = performance.now();
-    const staticMeshData = buildGreedyStaticMesh(
-      obstacles
-        .filter((obstacle) => obstacle.type === 'box' && obstacle.motion === 'static')
-        .map((obstacle) => ({
-          min: [obstacle.bounds.min.x, obstacle.bounds.min.y, obstacle.bounds.min.z],
-          max: [obstacle.bounds.max.x, obstacle.bounds.max.y, obstacle.bounds.max.z],
-        })),
-      [bounds.min.x, bounds.min.y, bounds.min.z],
-    );
+    const staticMeshData = {
+      positions: new Float32Array(),
+      normals: new Float32Array(),
+      indices: new Uint32Array(),
+    };
     const staticMeshMs = performance.now() - staticMeshStart;
     const lootStart = performance.now();
     const loot = placeLoot(cells, portals, rng);
@@ -154,7 +149,7 @@ export class ChunkGenerator {
       adjacency,
       obstacles,
       staticMeshData,
-      staticMeshRepresentsObstacles: true,
+      staticMeshRepresentsObstacles: false,
       caveCollisionSamples: undefined,
       loot,
       mines,

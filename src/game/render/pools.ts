@@ -1,6 +1,7 @@
 import {
   BufferGeometry,
   BoxGeometry,
+  IcosahedronGeometry,
   Color,
   ConeGeometry,
   InstancedMesh,
@@ -76,7 +77,7 @@ class ObjectPool<T extends Object3D> {
 }
 
 export class RenderPools {
-  readonly sphereObstacleGeometry = new BoxGeometry(1.15, 1.15, 1.15);
+  readonly sphereObstacleGeometry = new IcosahedronGeometry(1, 2);
   readonly sphereObstacleMaterial = new MeshStandardMaterial({
     color: new Color('#a4563f'),
     emissive: new Color('#2a120c'),
@@ -263,7 +264,7 @@ export class RenderPools {
       installFadeCallback(m);
       return m;
     },
-    24,
+    240,
   );
 
   readonly boxObstacle = new ObjectPool<Mesh>(

@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { buildGreedyStaticMesh, type StaticBox } from '../src/game/content/greedyMesher';
 import { ChunkGenerator } from '../src/game/content/chunkGenerator';
 import { dehydrateChunk, hydrateChunk } from '../src/game/content/chunkPayload';
-import { GAME_CONFIG } from '../src/game/config';
 
 function unitBox(x: number, y: number, z: number): StaticBox {
   return { min: [x, y, z], max: [x + 1, y + 1, z + 1] };
@@ -84,21 +83,17 @@ describe('buildGreedyStaticMesh', () => {
     }
   });
 
-  it('attaches local typed mesh buffers to the serialized chunk payload', () => {
+  it('keeps normal chunk obstacle meshes out of the serialized static cuboid payload', () => {
     const chunk = new ChunkGenerator(133742).generate({ x: 0, y: -4, z: 0 });
     const restored = hydrateChunk(dehydrateChunk(chunk));
     const mesh = restored.staticMeshData;
 
     expect(chunk.obstacles.length).toBeGreaterThan(0);
+    expect(restored.staticMeshRepresentsObstacles).toBe(false);
     expect(mesh?.positions).toBeInstanceOf(Float32Array);
     expect(mesh?.normals).toBeInstanceOf(Float32Array);
     expect(mesh?.indices).toBeInstanceOf(Uint32Array);
-    expect(mesh?.indices.length).toBeGreaterThan(0);
-    const eps = 0.15;
-    for (const position of mesh!.positions) {
-      expect(position).toBeGreaterThanOrEqual(-eps);
-      expect(position).toBeLessThanOrEqual(GAME_CONFIG.world.chunkSize + eps);
-    }
+    expect(mesh?.indices.length).toBe(0);
   });
 });
 

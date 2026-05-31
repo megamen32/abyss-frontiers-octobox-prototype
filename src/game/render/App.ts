@@ -761,15 +761,23 @@ export class RenderApp {
   }
 
   private buildObstacleMesh(obstacle: Obstacle): Mesh {
-    const mesh = obstacle.type === 'sphere' ? this.pools.sphereObstacle.acquire() : this.pools.boxObstacle.acquire();
-    mesh.userData.poolKind = obstacle.type === 'sphere' ? 'sphereObstacle' : 'boxObstacle';
+    const mesh = this.pools.sphereObstacle.acquire();
+    mesh.userData.poolKind = 'sphereObstacle';
     mesh.position.copy(obstacle.position);
     if (obstacle.type === 'sphere' && obstacle.radius) {
       mesh.scale.setScalar(obstacle.radius);
+    } else if (obstacle.size) {
+      mesh.scale.set(
+        Math.max(0.6, obstacle.size.x * 0.5),
+        Math.max(0.6, obstacle.size.y * 0.5),
+        Math.max(0.6, obstacle.size.z * 0.5),
+      );
     }
-    if (obstacle.type === 'box' && obstacle.size) {
-      mesh.scale.copy(obstacle.size);
-    }
+    mesh.rotation.set(
+      obstacle.axis.x * Math.PI + obstacle.phase,
+      obstacle.axis.y * Math.PI * 0.7 + obstacle.phase * 0.37,
+      obstacle.axis.z * Math.PI * 0.5 + obstacle.phase * 0.19,
+    );
     return mesh;
   }
 
