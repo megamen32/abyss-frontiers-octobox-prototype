@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { Vector3 } from 'three';
 import { AutopilotBot } from '../src/game/simulation/autopilot';
-import { createInitialPlayerState } from '../src/game/simulation/player';
+import { createInitialPlayerState, updatePlayer } from '../src/game/simulation/player';
+import { applyKeyboardSteering } from '../src/game/simulation/steering';
+import { ChunkGenerator } from '../src/game/content/chunkGenerator';
+import { worldToChunkCoord } from '../src/game/utils/chunk';
 import type { ChunkData, Portal } from '../src/game/types';
 
 function portal(center: Vector3): Portal {
@@ -68,6 +71,31 @@ describe('AutopilotBot', () => {
     const input = bot.computeInput(player, [chunk([])], 0.016);
     expect(input).not.toBeNull();
     expect(input!.forward).toBeLessThan(0);
+  });
+
+
+  it('generated spawn-world autopilot does not climb in the first seconds', () => {
+    const player = createInitialPlayerState();
+    const startY = player.position.y;
+    const base = worldToChunkCoord(player.position);
+    const generator = new ChunkGenerator(133742);
+    const chunks: ChunkData[] = [];
+    for (let x = -1; x <= 1; x += 1) {
+      for (let y = -1; y <= 1; y += 1) {
+        for (let z = -1; z <= 1; z += 1) {
+          chunks.push(generator.generate({ x: base.x + x, y: base.y + y, z: base.z + z }));
+        }
+      }
+    }
+    const bot = new AutopilotBot();
+    bot.setEnabled(true);
+    for (let i = 0; i < 180; i += 1) {
+      const input = bot.computeInput(player, chunks, 1 / 60)!;
+      applyKeyboardSteering(player, input, 1 / 60);
+      updatePlayer(player, 1 / 60);
+    }
+    expect(player.position.y).toBeLessThanOrEqual(startY);
+    expect(player.velocity.y).toBeLessThanOrEqual(0.01);
   });
 
 });

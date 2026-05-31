@@ -62,11 +62,19 @@ export class AutopilotBot {
 
     const avoidStrength = _avoid.length();
     _desired.copy(_toTarget).addScaledVector(_avoid, avoidStrength > 0.1 ? 2.2 : 1.0);
+    const surfaceDepth = GAME_CONFIG.world.spawn.y - player.position.y;
+    const surfaceDescentBias = Math.max(0, Math.min(1, (GAME_CONFIG.world.chunkSize - surfaceDepth) / GAME_CONFIG.world.chunkSize));
+    if (surfaceDescentBias > 0) {
+      _desired.y = Math.min(_desired.y - surfaceDescentBias * 0.85, -surfaceDescentBias * 0.18);
+    }
     _desired.normalize();
 
     _right.crossVectors(UP, player.targetThrustForward).normalize();
     const localRight = Math.max(-1, Math.min(1, _desired.dot(_right) * 2.5));
-    const localUp = Math.max(-1, Math.min(1, _desired.dot(UP) * 2.5));
+    let localUp = Math.max(-1, Math.min(1, _desired.dot(UP) * 2.5));
+    if (surfaceDescentBias > 0 && player.velocity.y > -0.5) {
+      localUp = Math.min(localUp, -surfaceDescentBias * 0.35);
+    }
 
     const speed = player.speed;
     const slow = speed < GAME_CONFIG.ship.maxSpeed * 0.4;
