@@ -1,4 +1,5 @@
 import './style.css';
+import './hud-overrides.css';
 import { Game } from './game/simulation/game';
 import { BoidsBenchmark } from './benchmark/BoidsBenchmark';
 import { StartupLoader } from './ui/StartupLoader';
