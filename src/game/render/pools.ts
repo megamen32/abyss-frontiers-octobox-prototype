@@ -9,12 +9,10 @@ import {
   LineBasicMaterial,
   Mesh,
   MeshStandardMaterial,
-  IcosahedronGeometry,
   Object3D,
   OctahedronGeometry,
   Quaternion,
   ShaderMaterial,
-  SphereGeometry,
   Vector3,
 } from 'three';
 import { GAME_CONFIG } from '../config';
@@ -35,12 +33,23 @@ function installMineShaderCallback(object: Mesh | InstancedMesh, material: Shade
   object.onBeforeRender = () => {
     const danger = object.userData.mineDanger ?? 0;
     const time = object.userData.mineTime ?? 0;
+    const phase = object.userData.minePhase ?? minePhaseFromObject(object);
     material.uniforms.uDanger.value = danger;
     material.uniforms.uTime.value = time;
+    material.uniforms.uPhase.value = phase;
     if (GAME_CONFIG.visuals.fogDitherEnabled) {
       material.uniforms.uFogFade.value = object.userData.fadeOpacity ?? 1;
     }
   };
+}
+
+function minePhaseFromObject(object: Object3D): number {
+  const e = object.matrixWorld.elements;
+  const x = Math.floor(e[12] * 13.37);
+  const y = Math.floor(e[13] * 19.91);
+  const z = Math.floor(e[14] * 7.13);
+  const s = Math.sin(x * 12.9898 + y * 78.233 + z * 37.719) * 43758.5453;
+  return (s - Math.floor(s)) * Math.PI * 2;
 }
 
 class ObjectPool<T extends Object3D> {
@@ -68,8 +77,13 @@ class ObjectPool<T extends Object3D> {
 }
 
 export class RenderPools {
-  readonly sphereObstacleGeometry = new SphereGeometry(1, 18, 18);
-  readonly sphereObstacleMaterial = new MeshStandardMaterial({ color: new Color('#a4563f'), roughness: 0.7, metalness: 0.12 });
+  readonly sphereObstacleGeometry = new BoxGeometry(1.15, 1.15, 1.15);
+  readonly sphereObstacleMaterial = new MeshStandardMaterial({
+    color: new Color('#a4563f'),
+    emissive: new Color('#2a120c'),
+    roughness: 0.74,
+    metalness: 0.08,
+  });
   readonly boxObstacleGeometry = new BoxGeometry(1, 1, 1);
   readonly boxObstacleMaterial = new MeshStandardMaterial({
     color: new Color('#b46843'),
@@ -77,23 +91,24 @@ export class RenderPools {
     roughness: 0.72,
     metalness: 0.08,
   });
-  readonly coinGeometry = new OctahedronGeometry(0.9, 0);
+  readonly coinGeometry = new BoxGeometry(1.1, 1.1, 0.24);
   readonly coinMaterial = new MeshStandardMaterial({ color: new Color('#f8c95f'), emissive: new Color('#5e4310') });
   readonly chestGeometry = new BoxGeometry(1.8, 1.4, 1.2);
   readonly chestMaterial = new MeshStandardMaterial({ color: new Color('#5d8fbc'), roughness: 0.45, metalness: 0.4 });
-  readonly mineCoreGeometry = new IcosahedronGeometry(1, 0);
+  readonly mineCoreGeometry = new BoxGeometry(1.35, 1.35, 1.35);
   readonly mineSpikeGeometry = new ConeGeometry(0.16, 0.55, 3, 1);
   readonly mineCoreMaterial = new ShaderMaterial({
     uniforms: {
       uTime: { value: 0 },
+      uPhase: { value: 0 },
       uDanger: { value: 0 },
       uFogColor: { value: new Color('#02070c') },
       uFogNear: { value: 0 },
       uFogFar: { value: 200 },
       uFogFade: { value: 1.0 },
-      uBaseColor: { value: new Color('#10161d') },
-      uRustColor: { value: new Color('#5c2f20') },
-      uGlowColor: { value: new Color('#36ffc8') },
+      uBaseColor: { value: new Color('#160b0d') },
+      uRustColor: { value: new Color('#5c211d') },
+      uGlowColor: { value: new Color('#ff263b') },
     },
     vertexShader: `
       #include <common>
@@ -118,6 +133,7 @@ export class RenderPools {
     fragmentShader: `
       #include <common>
       uniform float uTime;
+      uniform float uPhase;
       uniform float uDanger;
       uniform vec3 uFogColor;
       uniform float uFogNear;
@@ -143,11 +159,13 @@ export class RenderPools {
         float rustMask = smoothstep(0.35, 0.9, dirt);
         vec3 color = mix(uBaseColor, uRustColor, rustMask);
 
-        float wake = smoothstep(0.08, 0.45, uDanger);
-        float pulseSpeed = mix(0.8, 7.0, wake);
-        float pulse = mix(1.0, 0.5 + 0.5 * sin(uTime * pulseSpeed + dirt * 3.14159), wake);
-        float rim = pow(1.0 - max(dot(n, vec3(0.0, 0.0, 1.0)), 0.0), 2.2);
-        float glow = rim * (0.06 + pulse * 0.94) * mix(0.2, 1.8, wake);
+        float wake = smoothstep(0.04, 0.45, uDanger);
+        float pulseSpeed = mix(1.1, 8.5, wake);
+        float pulse = 0.46 + 0.54 * sin(uTime * pulseSpeed + uPhase + dirt * 6.28318);
+        pulse = 0.28 + 0.72 * pulse * pulse;
+        float rim = pow(1.0 - max(dot(n, vec3(0.0, 0.0, 1.0)), 0.0), 1.5);
+        float faceGlow = smoothstep(0.18, 0.98, abs(n.x) + abs(n.y) + abs(n.z));
+        float glow = (rim * 0.8 + faceGlow * 0.18 + 0.16) * pulse * mix(0.55, 2.2, wake);
         color += uGlowColor * glow;
 
         float fogFactor = smoothstep(uFogNear, uFogFar, vFogDepth);
@@ -164,12 +182,13 @@ export class RenderPools {
   readonly mineSpikeMaterial = new ShaderMaterial({
     uniforms: {
       uTime: { value: 0 },
+      uPhase: { value: 0 },
       uDanger: { value: 0 },
       uFogColor: { value: new Color('#02070c') },
       uFogNear: { value: 0 },
       uFogFar: { value: 200 },
       uFogFade: { value: 1.0 },
-      uGlowColor: { value: new Color('#36ffc8') },
+      uGlowColor: { value: new Color('#ff263b') },
     },
     vertexShader: `
       #include <common>
@@ -187,6 +206,7 @@ export class RenderPools {
     fragmentShader: `
       #include <common>
       uniform float uTime;
+      uniform float uPhase;
       uniform float uDanger;
       uniform vec3 uFogColor;
       uniform float uFogNear;
@@ -199,10 +219,11 @@ export class RenderPools {
 
       void main() {
         float tip = smoothstep(0.08, 0.56, vTip);
-        float wake = smoothstep(0.08, 0.45, uDanger);
-        float pulse = mix(1.0, 0.5 + 0.5 * sin(uTime * mix(2.0, 9.0, wake)), wake);
-        vec3 base = vec3(0.035, 0.045, 0.05);
-        vec3 color = base + uGlowColor * tip * pulse * mix(0.15, 1.8, wake);
+        float wake = smoothstep(0.04, 0.45, uDanger);
+        float pulse = 0.5 + 0.5 * sin(uTime * mix(2.7, 10.0, wake) + uPhase);
+        pulse = 0.35 + 0.65 * pulse;
+        vec3 base = vec3(0.055, 0.015, 0.018);
+        vec3 color = base + uGlowColor * (0.18 + tip * 1.4) * pulse * mix(0.65, 2.1, wake);
         float fogFactor = smoothstep(uFogNear, uFogFar, vFogDepth);
         color = mix(color, uFogColor, fogFactor);
         if (uFogFade < 0.999) {
@@ -298,7 +319,7 @@ export class RenderPools {
 
       const telegraph = new Line(
         new BufferGeometry().setFromPoints([new Vector3(0, 0, 0), new Vector3(0, 0, 1)]),
-        new LineBasicMaterial({ color: new Color('#ffb38a') }),
+        new LineBasicMaterial({ color: new Color('#ff263b') }),
       );
       telegraph.name = 'mine-telegraph';
       telegraph.visible = false;
@@ -315,9 +336,9 @@ export class RenderPools {
         continue;
       }
 
-      if (item.geometry instanceof SphereGeometry) {
+      if (item.geometry === this.sphereObstacleGeometry) {
         this.sphereObstacle.release(item);
-      } else if (item.geometry instanceof OctahedronGeometry) {
+      } else if (item.geometry === this.coinGeometry) {
         this.coin.release(item);
       } else if (item.scale.x > 1.5 && item.scale.y > 1.2) {
         this.chest.release(item);
