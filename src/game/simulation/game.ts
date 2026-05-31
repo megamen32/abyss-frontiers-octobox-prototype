@@ -14,15 +14,18 @@ import { runIfGameStateAdvances, shouldAdvanceGameState } from './pausePolicy';
 import { applyDebugToggle, type DebugToggleState } from './debugSettings';
 import { applyKeyboardSteering } from './steering';
 import { ShipPredictor } from './shipPredictor';
-import { bandForDangerLevel, worldDangerLevel } from '../utils/depth';
+import { bandForDangerLevel, depthBelowSurface, worldDangerLevel } from '../utils/depth';
 import { chunkKey, worldToChunkCoord } from '../utils/chunk';
 import { shortestWrappedDistance, wrappedChunkDistance, wrapChunkCoord } from '../utils/worldTopology';
 import { SpawnBudgetController } from './spawnBudget';
 import { FrameProfiler } from './frameProfiler';
-import { createRuntimeBoidsConfig } from './runtimeBoidsConfig';
+import { createRuntimeBoidsConfig, reduceStoredBoidsBudget } from './runtimeBoidsConfig';
+import { BoidsBudgetGovernor } from './boidsBudgetGovernor';
 import { BoidsSystem } from '../../boids/BoidsSystem';
-import { BoidBehavior } from '../../boids/BoidsTypes';
-import { MINE_TYPE } from '../../boids/BoidsConfig';
+import { BoidBehavior, BoidFlags } from '../../boids/BoidsTypes';
+import { MINE_TYPE, SHARK_TYPE } from '../../boids/BoidsConfig';
+
+const SHARK_POSITION = new Vector3();
 
 const DEBUG_SETTINGS_KEYS = {
   debugEnabled: 'abyss3.debugEnabled',
@@ -74,7 +77,8 @@ export class Game {
   private paused = false;
   private readonly spawnBudget = new SpawnBudgetController();
   private readonly profiler = new FrameProfiler();
-  private readonly boids = new BoidsSystem(createRuntimeBoidsConfig());
+  private boids = new BoidsSystem(createRuntimeBoidsConfig());
+  private readonly boidsBudgetGovernor = new BoidsBudgetGovernor();
   private readonly mineBoidIdsByChunk = new Map<string, Set<string>>();
   private readonly autopilot = new AutopilotBot();
   private virtualJoystickEnabled = false;
@@ -121,7 +125,10 @@ export class Game {
 
   start(): void {
     this.running = true;
-    const initial = this.chunkManager.syncAround(this.player.position, travelDirection(this.player), this.player.speed);
+    this.render.primeCameraForPlayer(this.player);
+    const initial = this.chunkManager.syncAround(this.player.position, travelDirection(this.player), this.player.speed, {
+      viewFrustum: this.render.getViewFrustumSnapshot(),
+    });
     this.currentChunk = initial.currentCoord;
     this.render.syncChunks(initial.added, initial.removed);
     this.boids.syncChunks(initial.added, initial.removed);
@@ -156,7 +163,10 @@ export class Game {
     this.chunkManager = new ChunkManager(this.seed);
     this.render.syncChunks([], oldKeys);
     this.boids.syncChunks([], oldKeys);
-    const initial = this.chunkManager.syncAround(this.player.position, travelDirection(this.player), this.player.speed);
+    this.render.primeCameraForPlayer(this.player);
+    const initial = this.chunkManager.syncAround(this.player.position, travelDirection(this.player), this.player.speed, {
+      viewFrustum: this.render.getViewFrustumSnapshot(),
+    });
     this.currentChunk = initial.currentCoord;
     this.render.syncChunks(initial.added, initial.removed);
     this.boids.syncChunks(initial.added, initial.removed);
@@ -327,6 +337,8 @@ export class Game {
     runIfGameStateAdvances(this.paused, () => {
       this.boids.update(dt, this.render.getCameraPosition(), this.player.position, this.player.velocity, this.player.forward, predictor);
       this.syncMineStateFromBoids();
+      this.handleSharkBites();
+      this.applyAdaptiveBoidsBudget(rawDt);
     });
     const renderStart = performance.now();
     this.render.updateFrame({
@@ -338,7 +350,7 @@ export class Game {
       seed: this.seed,
       chunkCoord: this.currentChunk,
       distance: shortestWrappedDistance(this.player.position, this.spawnPosition),
-      depth: this.spawnPosition.y - this.player.position.y,
+      depth: depthBelowSurface(this.player.position.y),
       dangerLevel,
       depthBand: depthBand.label,
       dangerAccent: depthBand.accent,
@@ -487,6 +499,45 @@ export class Game {
     }
   }
 
+  private handleSharkBites(): void {
+    if (!this.player.alive) {
+      return;
+    }
+    const biteDistance = this.player.radius + GAME_CONFIG.sharks.biteRadius;
+    let bitten = false;
+    this.boids.forEachBoidByType(SHARK_TYPE.typeId, (x, y, z, flags) => {
+      if (bitten || flags === BoidFlags.DEAD || flags === BoidFlags.SLEEPING) {
+        return;
+      }
+      SHARK_POSITION.set(x, y, z);
+      if (shortestWrappedDistance(SHARK_POSITION, this.player.position) <= biteDistance) {
+        bitten = true;
+      }
+    });
+    if (bitten) {
+      applyDamage(this.player, GAME_CONFIG.sharks.biteDamage);
+    }
+  }
+
+  private applyAdaptiveBoidsBudget(dt: number): void {
+    if (!this.boidsBudgetGovernor.sample(dt, this.fps, this.boids.debug, this.boids.maxBoids)) {
+      return;
+    }
+    const nextMaxBoids = reduceStoredBoidsBudget(this.boids.maxBoids);
+    if (nextMaxBoids >= this.boids.maxBoids) {
+      return;
+    }
+    const old = this.boids;
+    const activeChunks = [...this.chunkManager.activeChunks.values()];
+    this.render.removeBoids(old);
+    old.dispose();
+    this.boids = new BoidsSystem(createRuntimeBoidsConfig());
+    this.render.addBoids(this.boids);
+    this.boids.syncChunks(activeChunks, []);
+    this.mineBoidIdsByChunk.clear();
+    this.syncChunkMineBoids(activeChunks, []);
+  }
+
   private getChunksWithinRadius(radius: number): ChunkData[] {
     const chunks: ChunkData[] = [];
     for (const chunk of this.chunkManager.activeChunks.values()) {
@@ -539,7 +590,7 @@ export class Game {
     predictor: ShipPredictor,
     horizon: number,
   ): Array<{ coord: ChunkCoord; entranceFace: Face; clusterCenter: ChunkCoord; mouthRadiusChunks: number }> {
-    const depth = this.spawnPosition.y - this.player.position.y;
+    const depth = depthBelowSurface(this.player.position.y);
     if (depth < GAME_CONFIG.blackHole.minDepth || depth > GAME_CONFIG.blackHole.maxDepth) {
       return [];
     }

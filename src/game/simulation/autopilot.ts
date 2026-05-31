@@ -7,6 +7,9 @@ const _desired = new Vector3();
 const _toTarget = new Vector3();
 const _avoid = new Vector3();
 const _right = new Vector3();
+const _future = new Vector3();
+const _closestNow = new Vector3();
+const _closestFuture = new Vector3();
 export class AutopilotBot {
   private enabled = false;
   private currentWaypoint: Vector3 | null = null;
@@ -57,7 +60,8 @@ export class AutopilotBot {
     this.avoidObstacles(player, activeChunks, _avoid);
     this.avoidMines(player, activeChunks, _avoid);
 
-    _desired.copy(_toTarget).addScaledVector(_avoid, 1.0);
+    const avoidStrength = _avoid.length();
+    _desired.copy(_toTarget).addScaledVector(_avoid, avoidStrength > 0.1 ? 2.2 : 1.0);
     _desired.normalize();
 
     _right.crossVectors(UP, player.targetThrustForward).normalize();
@@ -70,10 +74,10 @@ export class AutopilotBot {
 
     return {
       forward: localUp,
-      right: -localRight,
+      right: localRight,
       vertical: 0,
       boost,
-      brake: false,
+      brake: avoidStrength > 0.85,
       accelerationAdjust: 0,
       dragAdjust: 0,
       turnAdjust: 0,
@@ -127,15 +131,29 @@ export class AutopilotBot {
   }
 
   private avoidObstacles(player: PlayerState, chunks: Iterable<ChunkData>, out: Vector3): void {
-    const avoidRadius = 12;
+    const avoidRadius = 24;
+    const speed = player.velocity.length();
+    _future.copy(player.position);
+    if (speed > 0.01) {
+      _future.addScaledVector(player.velocity, Math.min(1.2, Math.max(0.35, speed / Math.max(GAME_CONFIG.ship.maxSpeed, 1))));
+    }
     for (const chunk of chunks) {
       for (const obs of chunk.obstacles) {
-        _toTarget.copy(player.position).sub(obs.position);
-        const dist = _toTarget.length();
-        if (dist > avoidRadius || dist < 0.1) continue;
-        const strength = ((avoidRadius - dist) / avoidRadius) ** 2;
+        closestPointOnObstacle(player.position, obs, _closestNow);
+        closestPointOnObstacle(_future, obs, _closestFuture);
+        const clearNow = player.position.distanceTo(_closestNow) - player.radius;
+        const clearFuture = _future.distanceTo(_closestFuture) - player.radius;
+        const clearance = Math.min(clearNow, clearFuture);
+        if (clearance > avoidRadius) continue;
+        _toTarget.copy(clearFuture < clearNow ? _future : player.position)
+          .sub(clearFuture < clearNow ? _closestFuture : _closestNow);
+        if (_toTarget.lengthSq() < 0.01) {
+          _toTarget.copy(player.position).sub(obs.position);
+        }
+        const dist = Math.max(0.1, _toTarget.length());
         _toTarget.divideScalar(dist);
-        out.addScaledVector(_toTarget, strength * 3);
+        const strength = ((avoidRadius - Math.max(0, clearance)) / avoidRadius) ** 2;
+        out.addScaledVector(_toTarget, strength * (clearFuture < clearNow ? 7 : 4));
       }
     }
   }
@@ -155,6 +173,25 @@ export class AutopilotBot {
       }
     }
   }
+}
+
+function closestPointOnObstacle(point: Vector3, obstacle: ChunkData['obstacles'][number], out: Vector3): Vector3 {
+  if (obstacle.type === 'sphere' && obstacle.radius) {
+    out.copy(point).sub(obstacle.position);
+    if (out.lengthSq() < 0.0001) {
+      return out.copy(obstacle.position);
+    }
+    return out.setLength(obstacle.radius).add(obstacle.position);
+  }
+  const size = obstacle.size ?? new Vector3(1, 1, 1);
+  const halfX = size.x * 0.5;
+  const halfY = size.y * 0.5;
+  const halfZ = size.z * 0.5;
+  return out.set(
+    Math.max(obstacle.position.x - halfX, Math.min(point.x, obstacle.position.x + halfX)),
+    Math.max(obstacle.position.y - halfY, Math.min(point.y, obstacle.position.y + halfY)),
+    Math.max(obstacle.position.z - halfZ, Math.min(point.z, obstacle.position.z + halfZ)),
+  );
 }
 
 function zeroInput(): InputState {

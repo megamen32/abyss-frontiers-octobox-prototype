@@ -31,7 +31,10 @@ export class BoidsRenderer {
 
   constructor(config: BoidsConfig) {
     this.maxBoids = Math.min(config.maxBoids, config.fallback.cpuMaxBoids)
-    this.typeColors = config.boidTypes.map(t => new Color(t.color))
+    this.typeColors = []
+    for (const type of config.boidTypes) {
+      this.typeColors[type.typeId] = new Color(type.color)
+    }
     const geometry = this.createFishGeometry()
     const instancedGeo = new InstancedBufferGeometry()
     instancedGeo.index = geometry.index

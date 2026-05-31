@@ -338,6 +338,23 @@ fn mineTargetForce(pos: vec3<f32>, vel: vec3<f32>, behavior: i32, stateTimer: f3
   return (desiredVel - vel) * 1.8;
 }
 
+fn sharkTargetForce(pos: vec3<f32>, vel: vec3<f32>) -> vec3<f32> {
+  let targetPos = vec3<f32>(uniforms.playerPosX, uniforms.playerPosY, uniforms.playerPosZ)
+    + vec3<f32>(uniforms.playerVelX, uniforms.playerVelY, uniforms.playerVelZ) * 0.45;
+  let delta = targetPos - pos;
+  let distance = length(delta);
+  if (distance <= 0.001 || distance > 220.0) {
+    return vec3<f32>(0.0, 0.0, 0.0);
+  }
+  let desiredSpeed = select(24.0, 34.0, distance > 25.0);
+  var steer = delta / distance * desiredSpeed - vel;
+  let steerLen = length(steer);
+  if (steerLen > 22.0) {
+    steer *= 22.0 / steerLen;
+  }
+  return steer * select(1.4, 0.9, distance > 80.0);
+}
+
 fn findCellId(pos: vec3<f32>) -> i32 {
   for (var i = 0u; i < uniforms.cellMetadataCount; i = i + 1u) {
     let cell = cellMetadata[i];
@@ -527,6 +544,7 @@ fn simulate(@builtin(global_invocation_id) id: vec3<u32>) {
 
   let followForce = followTargetForce(pos, seed, age);
   let mineForce = select(vec3<f32>(0.0, 0.0, 0.0), mineTargetForce(pos, vel, behavior, stateTimer), typeId == 4);
+  let sharkForce = select(vec3<f32>(0.0, 0.0, 0.0), sharkTargetForce(pos, vel), typeId == 5);
 
   var force = separation * uniforms.separationWeight
     + alignment * uniforms.alignmentWeight
@@ -535,7 +553,8 @@ fn simulate(@builtin(global_invocation_id) id: vec3<u32>) {
     + flowForce * uniforms.flowWeight
     + playerForce * uniforms.playerAvoidanceWeight
     + followForce * uniforms.followWeight
-    + mineForce;
+    + mineForce
+    + sharkForce;
 
   let forceLen = length(force);
   if (forceLen > uniforms.maxForce) {
@@ -564,10 +583,18 @@ fn simulate(@builtin(global_invocation_id) id: vec3<u32>) {
     newVel = newVel * (uniforms.mineRocketMaxSpeed / speed);
     speed = uniforms.mineRocketMaxSpeed;
   }
-  if (speed > uniforms.maxSpeed) {
-    newVel = newVel * (uniforms.maxSpeed / speed);
-  } else if (speed < uniforms.minSpeed && speed > 0.001) {
-    newVel = newVel * (uniforms.minSpeed / speed);
+  if (typeId == 5) {
+    if (speed > 34.0) {
+      newVel = newVel * (34.0 / speed);
+    } else if (speed < 8.0 && speed > 0.001) {
+      newVel = newVel * (8.0 / speed);
+    }
+  } else {
+    if (speed > uniforms.maxSpeed) {
+      newVel = newVel * (uniforms.maxSpeed / speed);
+    } else if (speed < uniforms.minSpeed && speed > 0.001) {
+      newVel = newVel * (uniforms.minSpeed / speed);
+    }
   }
 
   var newPos = pos + newVel * uniforms.dt;

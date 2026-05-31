@@ -93,9 +93,11 @@ body {
 }
 
 .gauge-value {
-  font-size: 1.9em;
+  font-size: 0.78em;
   font-weight: 700;
   line-height: 1;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
   color: var(--text-bright);
 }
 
@@ -120,9 +122,9 @@ body {
 }
 
 .mini-gauge {
-  width: 3.6em;
-  height: 0.35em;
-  border-radius: 999px;
+  width: 5.8em;
+  height: 0.55em;
+  border-radius: 0.4em;
   background: rgba(8, 19, 29, 0.92);
   border: 1px solid rgba(111, 209, 255, 0.12);
   overflow: hidden;
@@ -134,7 +136,7 @@ body {
   --accent: #9fffe0;
   height: 100%;
   width: var(--fill);
-  border-radius: 999px;
+  border-radius: 0.35em;
   background: linear-gradient(90deg, var(--accent), color-mix(in srgb, var(--accent) 70%, white));
   box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 35%, transparent);
   transition: width 180ms ease-out, background 180ms ease-out;
@@ -509,6 +511,19 @@ body {
   color: #a4cadb;
 }
 
+.pause-resume-btn {
+  width: 100%;
+  border: 0;
+  border-radius: 0.55em;
+  padding: 0.72em 1em;
+  margin: 0.45em 0 0.4em;
+  font: inherit;
+  font-weight: 700;
+  background: linear-gradient(180deg, #d1a558 0%, #9a6f2b 100%);
+  color: #04111a;
+  cursor: pointer;
+}
+
 .pause-menu-grid {
   display: grid;
   gap: 0.05em;
@@ -568,6 +583,7 @@ body {
 @media (max-width: 480px) {
   .hud-tl { max-width: calc(100vw - 1.5em); top: 0.6em; left: 0.6em; }
   .gauges { gap: 0.7em; }
-  .gauge-value { font-size: 1.5em; }
+  .gauge-value { font-size: 0.72em; }
+  .mini-gauge { width: 4.6em; }
   .debug-panel { display: none; }
 }

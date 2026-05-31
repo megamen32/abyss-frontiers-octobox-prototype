@@ -148,6 +148,36 @@ export const MINE_TYPE: BoidTypeConfig = {
   scaleVariation: 0.08,
 }
 
+export const SHARK_TYPE: BoidTypeConfig = {
+  typeId: 5,
+  name: 'shark',
+  targetCount: 24,
+  maxSpeed: 34,
+  minSpeed: 8,
+  maxForce: 22,
+  turnRate: 5.2,
+  perceptionRadius: 34,
+  separationRadius: 12,
+  separationWeight: 1.4,
+  alignmentWeight: 0.2,
+  cohesionWeight: 0.1,
+  wallAvoidanceWeight: 3.8,
+  flowWeight: 0.15,
+  playerAvoidanceWeight: 0,
+  avoidPlayerRadius: 0,
+  followTarget: {
+    minSeconds: 0.1,
+    maxSeconds: 0.55,
+    period: 8,
+    spread: 3,
+    weight: 7.5,
+  },
+  scale: 2.2,
+  color: 0x7a8cff,
+  emissiveStrength: 0.35,
+  scaleVariation: 0.16,
+}
+
 // ─── System-level configs ─────────────────────────────────────────────────────
 
 /** Large ambient school — spawns in free OctoBox cells around the player. */
@@ -305,25 +335,34 @@ export const UNIFIED_FISH_BOIDS_CONFIG: BoidsConfig = {
 
 export const UNIFIED_WORLD_BOIDS_CONFIG: BoidsConfig = {
   ...UNIFIED_FISH_BOIDS_CONFIG,
-  maxBoids: 7000,
-  initialBoids: 6000,
-  fallback: { cpuMaxBoids: 7000 },
-  boidTypes: [AMBIENT_FISH_TYPE, COMPANION_FISH_TYPE, MINE_TYPE],
+  maxBoids: 7040,
+  initialBoids: 6024,
+  fallback: { cpuMaxBoids: 7040 },
+  boidTypes: [AMBIENT_FISH_TYPE, COMPANION_FISH_TYPE, MINE_TYPE, SHARK_TYPE],
   interactions: [
     [
       interaction({ separation: 1, alignment: 1, cohesion: 1 }),
       interaction({ separation: 0.8, alignment: 0.8, cohesion: 0.7 }),
       interaction({ separation: 2.8, flee: 1.2 }),
+      interaction({ separation: 2.6, flee: 1.8 }),
     ],
     [
       interaction({ separation: 1.1, alignment: 1.0, cohesion: 0.9 }),
       interaction({ separation: 1, alignment: 1, cohesion: 1 }),
       interaction({ separation: 3.2, flee: 1.5 }),
+      interaction({ separation: 3.0, flee: 2.0 }),
     ],
     [
       interaction({ separation: 1.2, pursuit: 0.35 }),
       interaction({ separation: 1.4, pursuit: 0.5 }),
       interaction({ separation: 1, alignment: 0.3, cohesion: 0.15 }),
+      interaction({ separation: 1.8, flee: 0.4 }),
+    ],
+    [
+      interaction({ separation: 0.7, pursuit: 1.2 }),
+      interaction({ separation: 0.7, pursuit: 1.0 }),
+      interaction({ separation: 1.5, flee: 0.2 }),
+      interaction({ separation: 1, alignment: 0.15, cohesion: 0.05 }),
     ],
   ],
 }

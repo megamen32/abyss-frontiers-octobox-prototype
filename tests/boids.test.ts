@@ -3,7 +3,7 @@ import { Vector3 } from 'three'
 import { BoidsSpatialGrid } from '../src/boids/BoidsSpatialGrid'
 import { BoidsOctoBoxAdapter } from '../src/boids/BoidsOctoBoxAdapter'
 import { BoidsCPUSimulation } from '../src/boids/BoidsCPUSimulation'
-import { AMBIENT_FISH_TYPE, DEFAULT_BOIDS_CONFIG, MINE_TYPE } from '../src/boids/BoidsConfig'
+import { AMBIENT_FISH_TYPE, DEFAULT_BOIDS_CONFIG, MINE_TYPE, SHARK_TYPE } from '../src/boids/BoidsConfig'
 import { BoidBehavior, BoidFlags } from '../src/boids/BoidsTypes'
 import type { BoidState } from '../src/boids/BoidsTypes'
 import type { ChunkData, LeafCell, AABB } from '../src/game/types'
@@ -394,6 +394,32 @@ describe('BoidsCPUSimulation', () => {
     expect(stats.heavyUpdates).toBe(1)
     expect(stats.boidsPooledCount + stats.boidsCulledCount).toBe(0)
     expect(sim.getManagedBoid('mine')?.simLevel).toBe('full')
+  })
+
+  it('spawns rare shark boids under scaled mixed-type budgets', () => {
+    const config = {
+      ...DEFAULT_BOIDS_CONFIG,
+      maxBoids: 100,
+      initialBoids: 100,
+      fallback: { cpuMaxBoids: 100 },
+      boidTypes: [
+        { ...AMBIENT_FISH_TYPE, targetCount: 80 },
+        { ...SHARK_TYPE, targetCount: 20 },
+      ],
+      interactions: [
+        [{ separation: 1, alignment: 1, cohesion: 1, pursuit: 0, flee: 0, ignore: false }, { separation: 1, alignment: 0, cohesion: 0, pursuit: 0, flee: 1, ignore: false }],
+        [{ separation: 0.7, alignment: 0, cohesion: 0, pursuit: 1, flee: 0, ignore: false }, { separation: 1, alignment: 0.2, cohesion: 0.1, pursuit: 0, flee: 0, ignore: false }],
+      ],
+    }
+    const adapter = new BoidsOctoBoxAdapter()
+    adapter.syncChunks([makeChunk([makeFreeCell('a', -100, -100, -100, 100, 100, 100)])], [])
+    adapter.rebuild()
+    const sim = new BoidsCPUSimulation(config, adapter)
+    for (let step = 0; step < 8; step += 1) {
+      sim.update(0.016, new Vector3(0, 0, 0), new Vector3(0, 0, 0))
+    }
+    const sharks = sim.getBoids().filter(boid => boid.flags !== BoidFlags.DEAD && boid.typeId === SHARK_TYPE.typeId)
+    expect(sharks.length).toBeGreaterThan(0)
   })
 })
 
