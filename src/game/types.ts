@@ -130,6 +130,8 @@ export interface Mine {
   anchorPosition?: Vector3;
 }
 
+export type TerrainChunkStyle = 'megacube' | 'mixed' | 'rounded_cluster' | 'sparse_boulders';
+
 export interface StaticChunkMeshData {
   positions: Float32Array;
   normals: Float32Array;
@@ -151,6 +153,7 @@ export interface ChunkData {
   obstacles: Obstacle[];
   staticMeshData?: StaticChunkMeshData;
   staticMeshRepresentsObstacles?: boolean;
+  terrainStyle?: TerrainChunkStyle;
   caveCollisionSamples?: CaveCollisionSample[];
   loot: Loot[];
   mines: Mine[];

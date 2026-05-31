@@ -1,5 +1,5 @@
 import { Vector3 } from 'three';
-import type { ChunkData, ChunkCoord, LeafCell, Loot, Mine, Obstacle, Portal, StaticChunkMeshData } from '../types';
+import type { ChunkData, ChunkCoord, LeafCell, Loot, Mine, Obstacle, Portal, StaticChunkMeshData, TerrainChunkStyle } from '../types';
 
 export interface SerializedChunkData {
   key: string;
@@ -28,6 +28,7 @@ export interface SerializedChunkData {
   adjacency: [string, string][];
   staticMeshData?: StaticChunkMeshData;
   staticMeshRepresentsObstacles?: boolean;
+  terrainStyle?: TerrainChunkStyle;
   caveCollisionSamples?: Array<{
     position: [number, number, number];
     radius: number;
@@ -103,6 +104,7 @@ export function dehydrateChunk(chunk: ChunkData): SerializedChunkData {
     adjacency: chunk.adjacency,
     staticMeshData: chunk.staticMeshData,
     staticMeshRepresentsObstacles: chunk.staticMeshRepresentsObstacles,
+    terrainStyle: chunk.terrainStyle,
     caveCollisionSamples: chunk.caveCollisionSamples?.map((sample) => ({
       position: vecToTuple(sample.position),
       radius: sample.radius,
@@ -179,6 +181,7 @@ export function hydrateChunk(data: SerializedChunkData): ChunkData {
     adjacency: data.adjacency,
     staticMeshData: data.staticMeshData,
     staticMeshRepresentsObstacles: data.staticMeshRepresentsObstacles,
+    terrainStyle: data.terrainStyle,
     caveCollisionSamples: data.caveCollisionSamples?.map((sample) => ({
       position: tupleToVec(sample.position),
       radius: sample.radius,

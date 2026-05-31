@@ -1,4 +1,4 @@
-import type { ChunkBuildTimings, ChunkCoord, ChunkData } from '../types';
+import type { ChunkBuildTimings, ChunkCoord, ChunkData, TerrainChunkStyle } from '../types';
 import { chunkBounds, chunkKey } from '../utils/chunk';
 import { chunkSeed, faceSeed } from '../utils/hash';
 import type { Face } from '../types';
@@ -155,6 +155,7 @@ export class ChunkGenerator {
       obstacles,
       staticMeshData,
       staticMeshRepresentsObstacles: true,
+      terrainStyle: terrainStyleForChunk(coord, seed, bounds),
       caveCollisionSamples: undefined,
       loot,
       mines,
@@ -193,3 +194,28 @@ export class ChunkGenerator {
     };
   }
 }
+
+
+function terrainStyleForChunk(coord: ChunkCoord, seed: number, bounds: ChunkData['bounds']): TerrainChunkStyle {
+  if (GAME_CONFIG.world.generationProfile !== ('tunnel_field' as string)) {
+    return 'mixed';
+  }
+  const depth = Math.max(0, GAME_CONFIG.world.spawn.y - bounds.max.y);
+  let hash = 2166136261;
+  const key = `${coord.x}:${coord.y}:${coord.z}:${seed}`;
+  for (let i = 0; i < key.length; i += 1) {
+    hash ^= key.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  const r = ((hash >>> 0) % 10000) / 10000;
+  if (depth < GAME_CONFIG.world.chunkSize * 1.5) {
+    if (r < 0.55) return 'mixed';
+    if (r < 0.82) return 'megacube';
+    return 'sparse_boulders';
+  }
+  if (r < 0.34) return 'megacube';
+  if (r < 0.7) return 'mixed';
+  if (r < 0.9) return 'rounded_cluster';
+  return 'sparse_boulders';
+}
+

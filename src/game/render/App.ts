@@ -291,7 +291,10 @@ export class RenderApp {
       }
       this.chunkGroups.set(chunk.key, {
         chunk,
-        renderObstacles: chunk.obstacles.filter((obstacle) => !isRepresentedByStaticChunkMesh(chunk, obstacle)),
+        renderObstacles: [
+          ...chunk.obstacles.filter((obstacle) => !isRepresentedByStaticChunkMesh(chunk, obstacle)),
+          ...this.buildTerrainDetailObstacles(chunk),
+        ],
         group,
         debug,
         pooled: [],
@@ -718,6 +721,59 @@ export class RenderApp {
     chunkRender.spawnCursor += 1;
   }
 
+
+  private buildTerrainDetailObstacles(chunk: ChunkData): Obstacle[] {
+    const style = chunk.terrainStyle ?? 'megacube';
+    if (style === 'megacube' || chunk.isCaveChunk || chunk.staticMeshRepresentsObstacles === false) {
+      return [];
+    }
+    const boxes = chunk.obstacles.filter((obstacle) => obstacle.type === 'box' && obstacle.size);
+    if (boxes.length === 0) return [];
+    const maxDetails = style === 'rounded_cluster' ? 22 : style === 'mixed' ? 12 : 7;
+    const chance = style === 'rounded_cluster' ? 0.26 : style === 'mixed' ? 0.14 : 0.08;
+    const details: Obstacle[] = [];
+    for (const obstacle of boxes) {
+      if (details.length >= maxDetails) break;
+      const seed = terrainDetailSeed(chunk.seed, obstacle.id);
+      if (terrainJitter(seed, 1) > chance) continue;
+      const size = obstacle.size!;
+      const minSize = Math.min(size.x, size.y, size.z);
+      const maxSize = Math.max(size.x, size.y, size.z);
+      if (minSize < 2) continue;
+      const axis = terrainDetailAxis(seed);
+      const radiusBase = style === 'rounded_cluster'
+        ? maxSize * (0.42 + terrainJitter(seed, 2) * 0.62)
+        : style === 'mixed'
+          ? minSize * (0.42 + terrainJitter(seed, 2) * 0.72)
+          : maxSize * (0.22 + terrainJitter(seed, 2) * 0.5);
+      const radius = MathUtils.clamp(radiusBase, 1.2, style === 'rounded_cluster' ? 18 : 10);
+      const center = obstacle.position.clone().add(new Vector3(
+        axis.x * size.x * (0.18 + terrainJitter(seed, 3) * 0.22),
+        axis.y * size.y * (0.18 + terrainJitter(seed, 4) * 0.22),
+        axis.z * size.z * (0.18 + terrainJitter(seed, 5) * 0.22),
+      ));
+      details.push({
+        id: `${obstacle.id}:terrain-detail`,
+        type: 'sphere',
+        motion: 'static',
+        bounds: {
+          min: center.clone().addScalar(-radius),
+          max: center.clone().addScalar(radius),
+        },
+        position: center,
+        basePosition: center.clone(),
+        radius,
+        damage: 0,
+        cellId: obstacle.cellId,
+        axis,
+        angularSpeed: 0,
+        driftAmplitude: 0,
+        phase: terrainJitter(seed, 6) * Math.PI * 2,
+      });
+    }
+    return details;
+  }
+
   private releaseChunkObjects(chunkRender: ChunkRenderGroup): void {
     for (const item of chunkRender.pooled) {
       if (item.userData.poolKind === 'sphereObstacle') {
@@ -1134,6 +1190,33 @@ function chunkDistance(a: ChunkCoord, b: ChunkCoord): number {
   const dy = Math.min(Math.abs(a.y - b.y), size - Math.abs(a.y - b.y));
   const dz = Math.min(Math.abs(a.z - b.z), size - Math.abs(a.z - b.z));
   return Math.max(dx, dy, dz);
+}
+
+
+function terrainDetailSeed(chunkSeed: number, id: string): number {
+  let hash = (chunkSeed ^ 2166136261) >>> 0;
+  for (let i = 0; i < id.length; i += 1) {
+    hash ^= id.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return (hash >>> 0) / 0xffffffff;
+}
+
+function terrainJitter(seed: number, salt: number): number {
+  const x = Math.sin(seed * 997.123 + salt * 37.719) * 43758.5453123;
+  return x - Math.floor(x);
+}
+
+function terrainDetailAxis(seed: number): Vector3 {
+  const axes = [
+    new Vector3(1, 0, 0),
+    new Vector3(-1, 0, 0),
+    new Vector3(0, 1, 0),
+    new Vector3(0, -1, 0),
+    new Vector3(0, 0, 1),
+    new Vector3(0, 0, -1),
+  ];
+  return axes[Math.floor(terrainJitter(seed, 9) * axes.length) % axes.length];
 }
 
 function disposeGroupMeshes(group: Group): void {
