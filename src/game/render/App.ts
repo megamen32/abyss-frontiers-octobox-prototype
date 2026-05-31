@@ -768,9 +768,9 @@ export class RenderApp {
       mesh.scale.setScalar(obstacle.radius);
     } else if (obstacle.size) {
       mesh.scale.set(
-        Math.max(0.6, obstacle.size.x * 0.5),
-        Math.max(0.6, obstacle.size.y * 0.5),
-        Math.max(0.6, obstacle.size.z * 0.5),
+        Math.max(0.9, obstacle.size.x * 0.96),
+        Math.max(0.9, obstacle.size.y * 0.96),
+        Math.max(0.9, obstacle.size.z * 0.96),
       );
     }
     mesh.rotation.set(
