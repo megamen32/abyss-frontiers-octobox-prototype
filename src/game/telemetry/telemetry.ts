@@ -3,6 +3,7 @@ import type { DebugTimingSnapshot, InputState, PlayerState } from '../types';
 import type { BoidsDebugStats } from '../../boids/BoidsTypes';
 
 const FLUSH_INTERVAL_MS = 60_000;
+const MAX_VISIBLE_FRAME_MS = 2_500;
 const MAX_REPLAY_EVENTS = 12_000;
 const INPUT_EPSILON = 0.001;
 const SESSION_ID_KEY = 'abyss3.telemetry.sessionId';
@@ -68,6 +69,7 @@ interface MinuteTelemetryPayload {
   };
   replay: ReplayInputEvent[];
   recentSamples: FrameTelemetrySample[];
+  droppedSleepFrames: number;
 }
 
 interface Summary {
@@ -99,16 +101,25 @@ export class RuntimeTelemetry {
   private lastInputKey = '';
   private readonly samples: FrameTelemetrySample[] = [];
   private readonly replay: ReplayInputEvent[] = [];
+  private droppedSleepFrames = 0;
 
   recordFrame(options: RecordFrameOptions): void {
     const now = performance.now();
     this.frameCount += 1;
+    const frameMs = finite(options.rawDt * 1000);
+    if (shouldDropTelemetryFrame(frameMs)) {
+      this.droppedSleepFrames += 1;
+      if (now - this.lastFlushAt >= FLUSH_INTERVAL_MS && this.samples.length > 0) {
+        void this.flush('interval');
+      }
+      return;
+    }
     const playerPosition = vectorSnapshot(options.player.position);
     const sample: FrameTelemetrySample = {
       t: Math.round(now),
       frame: this.frameCount,
       fps: finite(options.fps),
-      frameMs: finite(options.rawDt * 1000),
+      frameMs,
       timings: numericObject(options.timings as unknown as Record<string, unknown>),
       boids: numericObject(options.boids as unknown as Record<string, unknown>),
       player: {
@@ -149,6 +160,7 @@ export class RuntimeTelemetry {
     const payload = this.buildPayload(reason);
     this.samples.length = 0;
     this.replay.length = 0;
+    this.droppedSleepFrames = 0;
     this.windowStartedAt = Date.now();
     this.lastFlushAt = performance.now();
     return sendTelemetry(payload);
@@ -203,8 +215,17 @@ export class RuntimeTelemetry {
       },
       replay: [...this.replay],
       recentSamples: this.samples.slice(-120),
+      droppedSleepFrames: this.droppedSleepFrames,
     };
   }
+}
+
+
+function shouldDropTelemetryFrame(frameMs: number): boolean {
+  if (typeof document !== 'undefined' && document.visibilityState !== 'visible') {
+    return true;
+  }
+  return frameMs > MAX_VISIBLE_FRAME_MS;
 }
 
 function getSessionId(): string {
