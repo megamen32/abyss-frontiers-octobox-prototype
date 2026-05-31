@@ -1,3 +1,4 @@
+import { execSync } from 'node:child_process';
 import { createServer } from 'node:http';
 import { mkdir, appendFile, readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -6,6 +7,7 @@ const port = Number(process.env.PORT || 4188);
 const dataDir = process.env.TELEMETRY_DIR || '/var/log/abyss-telemetry';
 const maxBytes = Number(process.env.MAX_TELEMETRY_BYTES || 5_000_000);
 const maxSummaryRecords = Number(process.env.MAX_TELEMETRY_SUMMARY_RECORDS || 2000);
+const serverGitCommit = process.env.ABYSS_GIT_COMMIT || safeGitCommit();
 
 await mkdir(dataDir, { recursive: true });
 
@@ -56,11 +58,17 @@ async function ingest(req, res) {
       receivedAt: new Date().toISOString(),
       ip: req.headers['x-forwarded-for'] || req.socket.remoteAddress,
       sessionId: parsed.sessionId,
+      gitCommit: parsed.gitCommit || parsed.buildGitCommit || serverGitCommit,
+      buildGitCommit: parsed.buildGitCommit || parsed.gitCommit || serverGitCommit,
       frames: parsed.frames,
       fps: parsed.fps,
       frameMs: parsed.frameMs,
       droppedSleepFrames: parsed.droppedSleepFrames ?? 0,
-      payload: parsed,
+      payload: {
+        ...parsed,
+        gitCommit: parsed.gitCommit || parsed.buildGitCommit || serverGitCommit,
+        buildGitCommit: parsed.buildGitCommit || parsed.gitCommit || serverGitCommit,
+      },
     };
     const file = join(dataDir, `${new Date().toISOString().slice(0, 10)}.jsonl`);
     await appendFile(file, `${JSON.stringify(record)}\n`, 'utf8');
@@ -86,6 +94,8 @@ async function buildSummary(limit) {
     session.frames += Number(payload.frames ?? 0) || 0;
     session.droppedSleepFrames += Number(payload.droppedSleepFrames ?? 0) || 0;
     session.url = payload.url || session.url;
+    session.gitCommit = payload.gitCommit || record.gitCommit || session.gitCommit;
+    session.buildGitCommit = payload.buildGitCommit || record.buildGitCommit || session.buildGitCommit;
     session.userAgent = payload.userAgent || session.userAgent;
     session.lastSeen = maxIso(session.lastSeen, record.receivedAt);
     session.replayEvents += Array.isArray(payload.replay) ? payload.replay.length : 0;
@@ -147,6 +157,8 @@ function createSession(id) {
     lastSeen: '',
     url: '',
     userAgent: '',
+    gitCommit: '',
+    buildGitCommit: '',
     records: 0,
     frames: 0,
     droppedSleepFrames: 0,
@@ -218,7 +230,7 @@ function renderSummaryHtml(summary) {
   const rows = summary.sessions.map((session) => `
     <tr>
       <td><code>${escapeHtml(session.sessionId.slice(0, 8))}</code><br>${escapeHtml(relativeTime(session.lastSeen))}</td>
-      <td>${escapeHtml(shortDevice(session.userAgent))}</td>
+      <td>${escapeHtml(shortDevice(session.userAgent))}<br><small><code>${escapeHtml(session.buildGitCommit || session.gitCommit || 'unknown')}</code></small></td>
       <td>${session.frames}<br><small>${session.records} windows</small></td>
       <td>${metricCell(session.fps, 'fps')}</td>
       <td>${metricCell(session.frameMs, 'ms')}</td>
@@ -237,7 +249,7 @@ body{margin:0;background:#071018;color:#d7f6ff;font:14px system-ui,-apple-system
 </style></head><body><main>
 <h1>Abyss telemetry</h1>
 <div class="meta">generated ${escapeHtml(summary.generatedAt)} · records ${summary.records} · sessions ${summary.totals.sessions} · frames ${summary.totals.frames} · dropped sleep/background frames ${summary.totals.droppedSleepFrames} · <a href="summary.json">json</a></div>
-<table><thead><tr><th>session</th><th>device</th><th>frames</th><th>fps</th><th>frame</th><th>static mesh</th><th>draw</th><th>boids</th><th>boid sim</th><th>replay</th><th>last xyz</th></tr></thead><tbody>${rows || '<tr><td colspan="11">No telemetry yet</td></tr>'}</tbody></table>
+<table><thead><tr><th>session</th><th>device / commit</th><th>frames</th><th>fps</th><th>frame</th><th>static mesh</th><th>draw</th><th>boids</th><th>boid sim</th><th>replay</th><th>last xyz</th></tr></thead><tbody>${rows || '<tr><td colspan="11">No telemetry yet</td></tr>'}</tbody></table>
 </main></body></html>`;
 }
 
@@ -298,3 +310,12 @@ function round(value) {
 server.listen(port, '127.0.0.1', () => {
   console.log(`[telemetry] listening on http://127.0.0.1:${port}, dir=${dataDir}`);
 });
+
+
+function safeGitCommit() {
+  try {
+    return execSync('git -C /home/roomhacker/apps/abyss-frontiers-octobox-prototype rev-parse --short=12 HEAD', { encoding: 'utf8' }).trim();
+  } catch {
+    return 'unknown';
+  }
+}

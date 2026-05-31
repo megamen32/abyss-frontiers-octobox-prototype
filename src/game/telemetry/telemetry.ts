@@ -2,6 +2,8 @@ import type { Vector3 } from 'three';
 import type { DebugTimingSnapshot, InputState, PlayerState } from '../types';
 import type { BoidsDebugStats } from '../../boids/BoidsTypes';
 
+declare const __ABYSS_GIT_COMMIT__: string;
+
 const FLUSH_INTERVAL_MS = 60_000;
 const MAX_VISIBLE_FRAME_MS = 2_500;
 const MAX_REPLAY_EVENTS = 12_000;
@@ -50,6 +52,8 @@ interface MinuteTelemetryPayload {
   sessionId: string;
   url: string;
   userAgent: string;
+  gitCommit: string;
+  buildGitCommit: string;
   startedAt: string;
   windowStartedAt: string;
   windowEndedAt: string;
@@ -196,6 +200,8 @@ export class RuntimeTelemetry {
       sessionId: this.sessionId,
       url: window.location.href,
       userAgent: navigator.userAgent,
+      gitCommit: __ABYSS_GIT_COMMIT__ || 'unknown',
+      buildGitCommit: __ABYSS_GIT_COMMIT__ || 'unknown',
       startedAt: new Date(this.startedAt).toISOString(),
       windowStartedAt: new Date(this.windowStartedAt).toISOString(),
       windowEndedAt: new Date().toISOString(),

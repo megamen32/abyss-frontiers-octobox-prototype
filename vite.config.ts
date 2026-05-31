@@ -1,10 +1,16 @@
+import { execSync } from 'node:child_process'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { defineConfig } from 'vite'
 import { buildBenchmarkMarkdown, sanitizeLabel } from './src/benchmark/reportUtils'
 import type { BenchmarkSessionReport } from './src/benchmark/reportTypes'
 
+const buildGitCommit = process.env.VITE_GIT_COMMIT || safeGitCommit()
+
 export default defineConfig({
+  define: {
+    __ABYSS_GIT_COMMIT__: JSON.stringify(buildGitCommit),
+  },
   base: process.env.BASE_URL || '/abyss-frontiers-octobox-prototype/',
   server: {
     host: '127.0.0.1',
@@ -52,4 +58,13 @@ function readRequestBody(req: NodeJS.ReadableStream): Promise<string> {
     req.on('end', () => resolveBody(Buffer.concat(chunks).toString('utf8')))
     req.on('error', reject)
   })
+}
+
+
+function safeGitCommit(): string {
+  try {
+    return execSync('git rev-parse --short=12 HEAD', { encoding: 'utf8' }).trim()
+  } catch {
+    return 'unknown'
+  }
 }
