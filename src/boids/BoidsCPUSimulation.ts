@@ -759,6 +759,10 @@ export class BoidsCPUSimulation {
     return slot === undefined ? null : this.boids[slot]
   }
 
+  getManagedBoidSlot(id: string): number | null {
+    return this.externalSlots.get(id) ?? null
+  }
+
   removeKinematicBoid(id: string): void {
     const slot = this.externalSlots.get(id)
     if (slot === undefined) return

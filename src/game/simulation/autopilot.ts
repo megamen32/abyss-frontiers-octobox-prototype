@@ -131,11 +131,11 @@ export class AutopilotBot {
   }
 
   private avoidObstacles(player: PlayerState, chunks: Iterable<ChunkData>, out: Vector3): void {
-    const avoidRadius = 24;
+    const avoidRadius = 34;
     const speed = player.velocity.length();
     _future.copy(player.position);
     if (speed > 0.01) {
-      _future.addScaledVector(player.velocity, Math.min(1.2, Math.max(0.35, speed / Math.max(GAME_CONFIG.ship.maxSpeed, 1))));
+      _future.addScaledVector(player.velocity, Math.min(2.4, Math.max(0.55, speed / Math.max(GAME_CONFIG.ship.maxSpeed, 1) * 2.0)));
     }
     for (const chunk of chunks) {
       for (const obs of chunk.obstacles) {
@@ -153,20 +153,20 @@ export class AutopilotBot {
         const dist = Math.max(0.1, _toTarget.length());
         _toTarget.divideScalar(dist);
         const strength = ((avoidRadius - Math.max(0, clearance)) / avoidRadius) ** 2;
-        out.addScaledVector(_toTarget, strength * (clearFuture < clearNow ? 7 : 4));
+        out.addScaledVector(_toTarget, strength * (clearFuture < clearNow ? 12 : 6));
       }
     }
   }
 
   private avoidMines(player: PlayerState, chunks: Iterable<ChunkData>, out: Vector3): void {
-    const avoidRadius = 20;
+    const avoidRadius = 30;
     for (const chunk of chunks) {
       for (const mine of chunk.mines) {
         if (mine.state === 'dead') continue;
         _toTarget.copy(player.position).sub(mine.position);
         const dist = _toTarget.length();
         if (dist > avoidRadius || dist < 0.1) continue;
-        const urgency = mine.state === 'launched' || mine.state === 'rocket' ? 6 : 2;
+        const urgency = mine.state === 'launched' || mine.state === 'rocket' ? 9 : 3;
         const strength = ((avoidRadius - dist) / avoidRadius) ** 2 * urgency;
         _toTarget.divideScalar(dist);
         out.addScaledVector(_toTarget, strength);

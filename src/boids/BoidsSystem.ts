@@ -372,7 +372,24 @@ export class BoidsSystem {
   }
 
   getManagedBoid(id: string): BoidState | null {
-    return this.cpuSim.getManagedBoid(id)
+    const boid = this.cpuSim.getManagedBoid(id)
+    if (!boid) return null
+    if (!this.useGPU || !this.gpuReadback) return boid
+    const slot = this.cpuSim.getManagedBoidSlot(id)
+    if (slot === null) return boid
+    const offset = slot * 16
+    if (offset + 12 >= this.gpuReadback.length) return boid
+    return {
+      ...boid,
+      position: [this.gpuReadback[offset], this.gpuReadback[offset + 1], this.gpuReadback[offset + 2]],
+      velocity: [this.gpuReadback[offset + 4], this.gpuReadback[offset + 5], this.gpuReadback[offset + 6]],
+      seed: this.gpuReadback[offset + 7],
+      life: this.gpuReadback[offset + 8],
+      age: this.gpuReadback[offset + 9],
+      flags: this.gpuReadback[offset + 10],
+      cellId: this.gpuReadback[offset + 11],
+      typeId: this.gpuReadback[offset + 12],
+    }
   }
 
   removeManagedBoid(id: string): void {
