@@ -86,9 +86,10 @@ export class RenderApp {
   private readonly visibleRadiusHelper = this.debugRenderer.createChunkRadiusHelper('visibleRadius');
   private readonly interactiveRadiusHelper = this.debugRenderer.createChunkRadiusHelper('interactiveRadius');
   private readonly simulationRadiusHelper = this.debugRenderer.createChunkRadiusHelper('simulationRadius');
-  // Debug rays: velocity prediction (cyan), camera look-at (yellow), mine targets (red).
+  // Debug rays: velocity prediction (cyan), camera look-at (yellow), autopilot target (magenta), mine targets (red).
   private readonly debugVelocityRay = this.debugRenderer.createDebugRay('#00e5ff');
   private readonly debugCameraRay = this.debugRenderer.createDebugRay('#ffe600');
+  private readonly debugAutopilotRay = this.debugRenderer.createDebugRay('#ff55f6');
   private readonly debugMineSegs: LineSegments = this.debugRenderer.createDebugSegments('#ff4444', 32);
   private readonly debugPredictorSegs: LineSegments = this.debugRenderer.createDebugSegments('#7dfcff', SAMPLE_TIMES.length);
   private prevYaw = 0;
@@ -144,7 +145,7 @@ export class RenderApp {
     this.setupLights();
     this.setupPlayerMesh();
     this.world.add(this.visibleRadiusHelper, this.interactiveRadiusHelper, this.simulationRadiusHelper);
-    this.world.add(this.debugVelocityRay, this.debugCameraRay, this.debugMineSegs, this.debugPredictorSegs);
+    this.world.add(this.debugVelocityRay, this.debugCameraRay, this.debugAutopilotRay, this.debugMineSegs, this.debugPredictorSegs);
     this.installInput();
     this.onResize();
     window.addEventListener('resize', this.onResize);
@@ -349,6 +350,7 @@ export class RenderApp {
     autopilot: boolean;
     virtualJoystickEnabled: boolean;
     cameraAutoCenterEnabled: boolean;
+    autopilotTarget?: Vector3 | null;
   }): void {
     const renderTimings: DebugTimingSnapshot = { ...frame.timings };
     const renderStart = performance.now();
@@ -375,7 +377,7 @@ export class RenderApp {
     this.shipVisual.rotation.z = this.shipBank;
     this.playerRadius.position.copy(frame.player.position);
     this.playerRadius.visible = this.debugEnabled;
-    this.updateDebugVectors(frame.player, frame.predictor, frame.chunks);
+    this.updateDebugVectors(frame.player, frame.predictor, frame.chunks, frame.autopilotTarget ?? null);
 
     const spawnQueueStart = performance.now();
     this.processChunkSpawnQueue(frame.player, frame.spawnBudget);
@@ -921,9 +923,10 @@ export class RenderApp {
     return [...worldAnchors, ...external];
   }
 
-  private updateDebugVectors(player: PlayerState, predictor: ShipPredictor, chunks: Iterable<ChunkData>): void {
+  private updateDebugVectors(player: PlayerState, predictor: ShipPredictor, chunks: Iterable<ChunkData>, autopilotTarget: Vector3 | null): void {
     this.debugVelocityRay.visible = this.debugEnabled;
     this.debugCameraRay.visible = this.debugEnabled;
+    this.debugAutopilotRay.visible = this.debugEnabled && autopilotTarget !== null;
     this.debugMineSegs.visible = this.debugEnabled;
     this.debugPredictorSegs.visible = this.debugEnabled;
 

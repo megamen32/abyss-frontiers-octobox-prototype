@@ -34,6 +34,10 @@ export class AutopilotBot {
     return this.enabled;
   }
 
+  getCurrentWaypoint(): Vector3 | null {
+    return this.currentWaypoint?.clone() ?? null;
+  }
+
   computeInput(
     player: PlayerState,
     activeChunks: Iterable<ChunkData>,

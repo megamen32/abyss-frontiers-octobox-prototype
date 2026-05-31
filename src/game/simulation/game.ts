@@ -381,6 +381,7 @@ export class Game {
       averageFps: this.spawnBudget.getAverageFps(),
       timings,
       autopilot: autopilotEnabled,
+      autopilotTarget: this.autopilot.getCurrentWaypoint(),
       virtualJoystickEnabled: this.virtualJoystickEnabled,
       cameraAutoCenterEnabled: this.cameraAutoCenterEnabled,
     });
