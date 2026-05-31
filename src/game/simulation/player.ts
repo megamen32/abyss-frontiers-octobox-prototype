@@ -9,11 +9,14 @@ import { getRuntimeFlightTuning } from './runtimeTuning';
 const SOFT_TURN_ANGLE = MathUtils.degToRad(GAME_CONFIG.ship.softTurnAngleDeg);
 const STALL_ANGLE = MathUtils.degToRad(GAME_CONFIG.ship.stallAngleDeg);
 const DIVE_TURN_BOOST = 46;
-const CRUISE_ACCEL_SCALE = 0.18;
+const CRUISE_ACCEL_SCALE = 0.55;
+const INITIAL_SPEED_FRACTION = 0.35;
+const WORLD_UP = new Vector3(0, 1, 0);
+const AUTO_LEVEL_RATE = 0.85;
 
 export function createInitialPlayerState(): PlayerState {
   const spawnDir = new Vector3(0, 0, 1);
-  const spawnSpeed = GAME_CONFIG.ship.baseAcceleration * 0.35;
+  const spawnSpeed = GAME_CONFIG.ship.maxSpeed * INITIAL_SPEED_FRACTION;
   return {
     position: new Vector3(GAME_CONFIG.world.spawn.x, GAME_CONFIG.world.spawn.y, GAME_CONFIG.world.spawn.z),
     previousPosition: new Vector3(GAME_CONFIG.world.spawn.x, GAME_CONFIG.world.spawn.y, GAME_CONFIG.world.spawn.z),
@@ -90,10 +93,37 @@ export function updatePlayer(player: PlayerState, dt: number): void {
   const intentTurnBoost = smoothstep(MathUtils.degToRad(3), Math.PI * 0.5, forwardError);
   const visualBlend = 1 - Math.exp(-(visualTurnRate * 0.34 + intentTurnBoost * 8) * dt);
   slerpVector(player.forward, desiredForward, visualBlend);
+  autoLevelUp(player, dt);
 
   player.position.addScaledVector(player.velocity, dt);
   wrapPlayerPosition(player);
   player.invulnerabilityTimer = Math.max(0, player.invulnerabilityTimer - dt);
+}
+
+
+
+function ensurePlayerUp(player: PlayerState): void {
+  if (player.up.lengthSq() <= 0.0001) {
+    player.up.set(0, 1, 0);
+  }
+  player.up.normalize();
+}
+
+function autoLevelUp(player: PlayerState, dt: number): void {
+  ensurePlayerUp(player);
+  const referenceForward = player.targetThrustForward.lengthSq() > 0.0001
+    ? player.targetThrustForward
+    : player.thrustForward;
+  const desiredUp = WORLD_UP.clone().addScaledVector(referenceForward, -WORLD_UP.dot(referenceForward));
+  if (desiredUp.lengthSq() <= 0.0001) {
+    return;
+  }
+  desiredUp.normalize();
+  const speedFactor = MathUtils.clamp(player.speed / (GAME_CONFIG.ship.maxSpeed * 0.35), 0, 1);
+  const stallFactor = 1 - player.stallAmount * 0.55;
+  const blend = 1 - Math.exp(-AUTO_LEVEL_RATE * speedFactor * stallFactor * dt);
+  slerpVector(player.up, desiredUp, blend);
+  player.up.addScaledVector(referenceForward, -player.up.dot(referenceForward)).normalize();
 }
 
 function wrapPlayerPosition(player: PlayerState): void {

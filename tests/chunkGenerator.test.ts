@@ -387,6 +387,23 @@ describe('ChunkGenerator', () => {
 
 
 
+
+
+  it('starts with enough forward speed and slowly auto-levels the local up vector', () => {
+    const player = createInitialPlayerState();
+    expect(player.velocity.length()).toBeGreaterThan(GAME_CONFIG.ship.maxSpeed * 0.25);
+    player.velocity.set(0, 0, GAME_CONFIG.ship.maxSpeed * 0.5);
+    player.speed = player.velocity.length();
+    player.forward.set(0, 0, 1);
+    player.thrustForward.set(0, 0, 1);
+    player.targetThrustForward.set(0, 0, 1);
+    player.up.set(1, 0, 0);
+    for (let i = 0; i < 360; i += 1) {
+      updatePlayer(player, 1 / 60);
+    }
+    expect(player.up.dot(new Vector3(0, 1, 0))).toBeGreaterThan(0.88);
+  });
+
   it('does not rotate steering target without speed', () => {
     const player = createInitialPlayerState();
     player.velocity.set(0, 0, 0);

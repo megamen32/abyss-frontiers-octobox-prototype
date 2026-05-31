@@ -9,7 +9,7 @@ export const GAME_CONFIG = {
     maxSpeed: 20,
     // Thrust force applied per second in the facing direction (units/s²). Actual value scales
     // up with depth — see depthAccelerationScale.
-    baseAcceleration: 0.5,
+    baseAcceleration: 3.2,
     // Extra acceleration fraction gained at maximum depth. At full depth ramp the ship accelerates
     // at baseAcceleration * (1 + depthAccelerationScale). Depth ramp distance is world.depthDifficultyRamp.
     depthAccelerationScale: 0.95,
