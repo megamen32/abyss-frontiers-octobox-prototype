@@ -41,4 +41,33 @@ describe('AutopilotBot', () => {
     const input = bot.computeInput(player, [chunk([portal(player.position.clone().add(new Vector3(22, 0, 34)))])], 0.016);
     expect(input?.right).toBeGreaterThan(0);
   });
+
+  it('prefers descending from spawn instead of climbing toward shallow portals', () => {
+    const player = createInitialPlayerState();
+    player.velocity.set(0, 0, 12);
+    player.forward.set(0, 0, 1);
+    player.targetThrustForward.set(0, 0, 1);
+    const bot = new AutopilotBot();
+    bot.setEnabled(true);
+    const input = bot.computeInput(player, [chunk([
+      portal(player.position.clone().add(new Vector3(0, 0, 34))),
+      portal(player.position.clone().add(new Vector3(0, 40, 18))),
+      portal(player.position.clone().add(new Vector3(0, -48, 18))),
+    ])], 0.016);
+    expect(input).not.toBeNull();
+    expect(input!.forward).toBeLessThan(0);
+  });
+
+  it('fallback waypoint descends when no portal is available', () => {
+    const player = createInitialPlayerState();
+    player.velocity.set(0, 0, 12);
+    player.forward.set(0, 0, 1);
+    player.targetThrustForward.set(0, 0, 1);
+    const bot = new AutopilotBot();
+    bot.setEnabled(true);
+    const input = bot.computeInput(player, [chunk([])], 0.016);
+    expect(input).not.toBeNull();
+    expect(input!.forward).toBeLessThan(0);
+  });
+
 });

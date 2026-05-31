@@ -112,9 +112,11 @@ export class AutopilotBot {
         _toTarget.divideScalar(dist);
 
         const alignment = _toTarget.dot(velDir);
-        const depthBias = (player.position.y - portalCenter.y) * 0.002;
+        const descent = Math.max(0, player.position.y - portalCenter.y);
+        const upwardPenalty = Math.max(0, portalCenter.y - player.position.y) * 0.05;
+        const depthBias = descent * 0.02;
         const distancePenalty = dist > 40 ? (dist - 40) * 0.01 : 0;
-        const score = alignment + depthBias - distancePenalty;
+        const score = alignment * 0.55 + depthBias - upwardPenalty - distancePenalty;
 
         if (!bestPortal || score > bestPortal.score) {
           bestPortal = { center: portalCenter, score };
@@ -124,6 +126,7 @@ export class AutopilotBot {
 
     if (!bestPortal) {
       const fallback = velDir.clone().multiplyScalar(30).add(player.position);
+      fallback.y = player.position.y - GAME_CONFIG.world.chunkSize * 0.35;
       return fallback;
     }
 
