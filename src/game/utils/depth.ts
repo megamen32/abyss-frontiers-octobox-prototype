@@ -16,8 +16,13 @@ const DEPTH_BANDS: Array<{ min: number; band: DepthBand }> = [
 
 export function depthBelowSurface(positionY: number): number {
   const wrappedY = wrapScalar(positionY);
-  const signedY = wrappedY > WORLD_SIZE * 0.5 ? wrappedY - WORLD_SIZE : wrappedY;
-  return Math.max(0, -signedY);
+  let delta = GAME_CONFIG.world.spawn.y - wrappedY;
+  if (delta > WORLD_SIZE * 0.5) {
+    delta -= WORLD_SIZE;
+  } else if (delta < -WORLD_SIZE * 0.5) {
+    delta += WORLD_SIZE;
+  }
+  return Math.max(0, delta);
 }
 
 export function depthProgress(depth: number, rampDistance: number): number {

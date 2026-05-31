@@ -157,7 +157,7 @@ export const GAME_CONFIG = {
     // Player spawn position in world units. Should land inside the first chunk (0–chunkSize).
     spawn: {
       x: 32,
-      y: 0,
+      y: 32,
       z: 32,
     },
     // Radius of the cylindrical portal opening (units). Determines the passable hole between chunks.

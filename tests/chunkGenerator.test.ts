@@ -292,9 +292,9 @@ describe('ChunkGenerator', () => {
     const deep = generator.generate({ x: 0, y: -10, z: 0 });
 
     expect(worldDangerLevel(GAME_CONFIG.world.spawn.y)).toBe(0);
-    expect(depthBelowSurface(0)).toBe(0);
-    expect(depthBelowSurface(-1)).toBe(1);
-    expect(worldDangerLevel(-1)).toBeCloseTo(1 / GAME_CONFIG.world.depthDifficultyRamp);
+    expect(depthBelowSurface(GAME_CONFIG.world.spawn.y)).toBe(0);
+    expect(depthBelowSurface(GAME_CONFIG.world.spawn.y - 1)).toBe(1);
+    expect(worldDangerLevel(GAME_CONFIG.world.spawn.y - 1)).toBeCloseTo(1 / GAME_CONFIG.world.depthDifficultyRamp);
     expect(aboveSpawn.cells.some((cell) => cell.kind === 'free')).toBe(true);
     expect(worldDangerLevel(deep.bounds.max.y)).toBeGreaterThan(worldDangerLevel(shallow.bounds.max.y));
     expect(bandForDangerLevel(worldDangerLevel(deep.bounds.max.y)).label).toBe('PRESSURE TRENCH');
