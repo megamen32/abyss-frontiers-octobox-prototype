@@ -397,7 +397,7 @@ describe('ChunkGenerator', () => {
     updatePlayer(player, 0.016);
     const velocityAfter = player.velocity.clone().normalize();
     expect(player.forward.angleTo(player.targetThrustForward)).toBeLessThan(velocityAfter.angleTo(player.targetThrustForward));
-    expect(player.forward.x).toBeGreaterThan(0.2);
+    expect(player.forward.x).toBeGreaterThan(0.08);
     expect(velocityBefore.angleTo(velocityAfter)).toBeLessThan(0.05);
   });
 
@@ -421,11 +421,13 @@ describe('ChunkGenerator', () => {
     const dive = createInitialPlayerState();
     dive.velocity.set(0, 0, GAME_CONFIG.ship.maxSpeed * 0.45);
     dive.speed = dive.velocity.length();
-    dive.thrustForward.set(0, -1, 0);
+    dive.thrustForward.set(0, -0.72, 0.72).normalize();
     dive.targetThrustForward.copy(dive.thrustForward);
     const diveSpeedBefore = dive.velocity.length();
+    const diveZBefore = dive.velocity.z;
     updatePlayer(dive, 0.25);
     expect(dive.velocity.y).toBeLessThan(-0.5);
+    expect(dive.velocity.z).toBeGreaterThan(diveZBefore);
     expect(dive.velocity.length()).toBeGreaterThan(diveSpeedBefore);
 
     const climb = createInitialPlayerState();

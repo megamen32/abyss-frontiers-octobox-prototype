@@ -74,20 +74,20 @@ export const GAME_CONFIG = {
     keyboardPitchSpeed: 1.45,
     // Half-width of the dead-zone cone (radians) in which small yaw deviations don't trigger camera
     // auto-follow. Prevents the camera from wiggling for tiny heading changes.
-    deadlockHalfWidth: 0.007,
+    deadlockHalfWidth: 0.22,
     // Half-height of the dead-zone cone (radians) for pitch. Same purpose as deadlockHalfWidth.
-    deadlockHalfHeight: 0.007,
+    deadlockHalfHeight: 0.14,
     // When the angle between the camera look direction and the thrust direction exceeds this value
     // (degrees), the thrust-look assist starts blending the camera toward the ship's flight path.
-    thrustLookAssistStartAngleDeg: 30,
+    thrustLookAssistStartAngleDeg: 55,
     // Angle (degrees) at which the thrust-look assist reaches full blend strength.
-    thrustLookAssistFullAngleDeg: 60,
+    thrustLookAssistFullAngleDeg: 105,
     // Minimum ship speed (units/s) for the thrust-look assist to activate. Below this threshold the
     // camera stays in free orbit regardless of angle.
     thrustLookAssistSpeedThreshold: 17,
     // Maximum blend weight [0–1] the thrust-look assist applies. 1 = camera fully snaps to thrust
     // direction; 0.72 leaves 28 % of the player's manual aim intact.
-    thrustLookAssistMaxBlend: 1.0,
+    thrustLookAssistMaxBlend: 0.55,
     // Vertical field of view in degrees.
     fov: 68,
     // Minimum camera pitch (radians, negative = looking down). Clamps the orbit to avoid flipping.

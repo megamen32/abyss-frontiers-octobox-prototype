@@ -8,7 +8,7 @@ import { getRuntimeFlightTuning } from './runtimeTuning';
 
 const SOFT_TURN_ANGLE = MathUtils.degToRad(GAME_CONFIG.ship.softTurnAngleDeg);
 const STALL_ANGLE = MathUtils.degToRad(GAME_CONFIG.ship.stallAngleDeg);
-const DIVE_TURN_BOOST = 42;
+const DIVE_TURN_BOOST = 46;
 const CRUISE_ACCEL_SCALE = 0.18;
 
 export function createInitialPlayerState(): PlayerState {
@@ -73,8 +73,7 @@ export function updatePlayer(player: PlayerState, dt: number): void {
     + climbIntent * GAME_CONFIG.ship.stallDrag * 0.45
     + speedLimitDrag;
 
-  player.velocity.addScaledVector(player.thrustForward, cruiseAcceleration * thrustEfficiency * dt);
-  player.velocity.y -= diveAcceleration * dt;
+  player.velocity.addScaledVector(player.thrustForward, (cruiseAcceleration * thrustEfficiency + diveAcceleration) * dt);
   player.velocity.multiplyScalar(Math.max(0, 1 - totalDrag * dt));
   clampLength(player.velocity, GAME_CONFIG.ship.maxSpeed);
 
@@ -89,7 +88,7 @@ export function updatePlayer(player: PlayerState, dt: number): void {
   );
   const forwardError = angleBetweenVectors(player.forward, desiredForward);
   const intentTurnBoost = smoothstep(MathUtils.degToRad(3), Math.PI * 0.5, forwardError);
-  const visualBlend = 1 - Math.exp(-(visualTurnRate + intentTurnBoost * 36) * dt);
+  const visualBlend = 1 - Math.exp(-(visualTurnRate * 0.34 + intentTurnBoost * 8) * dt);
   slerpVector(player.forward, desiredForward, visualBlend);
 
   player.position.addScaledVector(player.velocity, dt);

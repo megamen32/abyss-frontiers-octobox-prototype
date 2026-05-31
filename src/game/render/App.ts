@@ -355,15 +355,25 @@ export class RenderApp {
     const renderTimings: DebugTimingSnapshot = { ...frame.timings };
     const renderStart = performance.now();
     const desiredLookDirection = this.resolveDesiredLookDirection(frame.player);
+    const shipVisualDirection = frame.player.forward.lengthSq() > 0.0001 ? frame.player.forward : desiredLookDirection;
     const orientation = orientationFromLook(desiredLookDirection);
     const now = performance.now() * 0.001;
     if (this.cameraAutoCenterEnabled && now - this.cameraState.lastManualLookAt > GAME_CONFIG.camera.followLookDelay) {
       const autoBlend = 1 - Math.exp(-GAME_CONFIG.camera.followLookDamping * 0.016);
-      this.cameraState.yaw = dampAngle(this.cameraState.yaw, orientation.yaw, autoBlend);
-      this.cameraState.pitch = MathUtils.lerp(this.cameraState.pitch, orientation.pitch * 0.65, autoBlend);
+      const yawDelta = signedAngleDelta(this.cameraState.yaw, orientation.yaw);
+      const yawDeadZone = GAME_CONFIG.camera.deadlockHalfWidth;
+      if (Math.abs(yawDelta) > yawDeadZone) {
+        this.cameraState.yaw += (yawDelta - Math.sign(yawDelta) * yawDeadZone) * autoBlend;
+      }
+      const targetPitch = orientation.pitch * 0.65;
+      const pitchDelta = targetPitch - this.cameraState.pitch;
+      const pitchDeadZone = GAME_CONFIG.camera.deadlockHalfHeight;
+      if (Math.abs(pitchDelta) > pitchDeadZone) {
+        this.cameraState.pitch += (pitchDelta - Math.sign(pitchDelta) * pitchDeadZone) * autoBlend;
+      }
     }
     this.playerMesh.position.copy(frame.player.position);
-    setQuaternionFromForwardUp(this.playerMesh, desiredLookDirection, frame.player.up);
+    setQuaternionFromForwardUp(this.playerMesh, shipVisualDirection, frame.player.up);
     const bank = updateShipBank({
       velocity: frame.player.velocity,
       speed: frame.player.speed,
@@ -1257,9 +1267,8 @@ function isCoarsePointer(): boolean {
     || (typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches);
 }
 
-function dampAngle(current: number, target: number, blend: number): number {
-  const delta = Math.atan2(Math.sin(target - current), Math.cos(target - current));
-  return current + delta * blend;
+function signedAngleDelta(current: number, target: number): number {
+  return Math.atan2(Math.sin(target - current), Math.cos(target - current));
 }
 
 function chunkDistance(a: ChunkCoord, b: ChunkCoord): number {
