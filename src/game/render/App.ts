@@ -737,8 +737,8 @@ export class RenderApp {
     }
     const boxes = chunk.obstacles.filter((obstacle) => obstacle.type === 'box' && obstacle.size);
     if (boxes.length === 0) return [];
-    const maxDetails = style === 'rounded_cluster' ? 22 : style === 'mixed' ? 12 : 7;
-    const chance = style === 'rounded_cluster' ? 0.26 : style === 'mixed' ? 0.14 : 0.08;
+    const maxDetails = style === 'rounded_cluster' ? 28 : style === 'mixed' ? 14 : 9;
+    const chance = style === 'rounded_cluster' ? 0.34 : style === 'mixed' ? 0.16 : 0.1;
     const details: Obstacle[] = [];
     for (const obstacle of boxes) {
       if (details.length >= maxDetails) break;
@@ -750,11 +750,11 @@ export class RenderApp {
       if (minSize < 2) continue;
       const axis = terrainDetailAxis(seed);
       const radiusBase = style === 'rounded_cluster'
-        ? maxSize * (0.42 + terrainJitter(seed, 2) * 0.62)
+        ? maxSize * (0.55 + terrainJitter(seed, 2) * 0.9)
         : style === 'mixed'
-          ? minSize * (0.42 + terrainJitter(seed, 2) * 0.72)
-          : maxSize * (0.22 + terrainJitter(seed, 2) * 0.5);
-      const radius = MathUtils.clamp(radiusBase, 1.2, style === 'rounded_cluster' ? 18 : 10);
+          ? minSize * (0.42 + terrainJitter(seed, 2) * 0.95)
+          : maxSize * (0.28 + terrainJitter(seed, 2) * 0.85);
+      const radius = MathUtils.clamp(radiusBase, 1.4, style === 'rounded_cluster' ? 24 : style === 'sparse_boulders' ? 18 : 12);
       const center = obstacle.position.clone().add(new Vector3(
         axis.x * size.x * (0.18 + terrainJitter(seed, 3) * 0.22),
         axis.y * size.y * (0.18 + terrainJitter(seed, 4) * 0.22),

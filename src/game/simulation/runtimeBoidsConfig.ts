@@ -2,7 +2,7 @@ import { UNIFIED_WORLD_BOIDS_CONFIG } from '../../boids/BoidsConfig';
 import type { BoidsConfig } from '../../boids/BoidsTypes';
 
 const STORAGE_KEY = 'abyss3.boids.maxBoids';
-const MIN_ADAPTIVE_BOIDS = 300;
+const MIN_ADAPTIVE_BOIDS = 800;
 
 interface RuntimeBoidsDeviceProfile {
   maxTouchPoints?: number;
@@ -15,10 +15,10 @@ interface RuntimeBoidsDeviceProfile {
 export function createRuntimeBoidsConfig(profile: RuntimeBoidsDeviceProfile = detectRuntimeBoidsDeviceProfile()): BoidsConfig {
   const mobile = (profile.maxTouchPoints ?? 0) > 0 || profile.coarsePointer === true || (profile.viewportWidth ?? 1024) < 820;
   const forceCPU = profile.forceCPUQuery === true || profile.hasWebGPU !== true;
-  const defaultMaxBoids = mobile ? 1000 : forceCPU ? 2000 : UNIFIED_WORLD_BOIDS_CONFIG.maxBoids;
+  const defaultMaxBoids = mobile ? 1800 : forceCPU ? 2600 : UNIFIED_WORLD_BOIDS_CONFIG.maxBoids;
   const storedMaxBoids = readStoredBoidsBudget(defaultMaxBoids);
   const maxBoids = Math.max(MIN_ADAPTIVE_BOIDS, Math.min(defaultMaxBoids, storedMaxBoids));
-  const initialBoids = Math.min(maxBoids, mobile ? 1000 : forceCPU ? 2000 : UNIFIED_WORLD_BOIDS_CONFIG.initialBoids);
+  const initialBoids = Math.min(maxBoids, mobile ? 1800 : forceCPU ? 2600 : UNIFIED_WORLD_BOIDS_CONFIG.initialBoids);
   const cpuUpdateStride = mobile ? 2 : forceCPU ? 3 : 2;
   return {
     ...UNIFIED_WORLD_BOIDS_CONFIG,

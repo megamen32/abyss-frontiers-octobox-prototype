@@ -57,5 +57,31 @@ export function placeMines(cells: LeafCell[], portals: Portal[], rng: SeededRand
     });
   }
 
+  if (mines.length === 0) {
+    const fallback = candidates.find((cell) => Math.min(...aabbSize(cell.bounds).toArray()) >= GAME_CONFIG.ship.radius * 3.5);
+    if (fallback) {
+      const size = aabbSize(fallback.bounds);
+      const minEdge = Math.min(size.x, size.y, size.z);
+      const radius = mineRadiusForCell(minEdge);
+      const scale = radius / GAME_CONFIG.mines.radius;
+      const center = aabbCenter(fallback.bounds);
+      mines.push({
+        id: `${fallback.id}:mine:0`,
+        originChunkKey: chunkKey,
+        anchorCellId: fallback.id,
+        position: center,
+        velocity: new Vector3(),
+        radius,
+        triggerRadius: GAME_CONFIG.mines.triggerRadius * scale,
+        speed: GAME_CONFIG.mines.launchSpeed,
+        damage: Math.round(GAME_CONFIG.mines.damage * scale),
+        state: 'idle',
+        armed: true,
+        targetPosition: null,
+        telegraphTimer: 0,
+      });
+    }
+  }
+
   return mines;
 }

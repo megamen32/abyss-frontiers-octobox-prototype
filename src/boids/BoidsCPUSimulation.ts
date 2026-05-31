@@ -484,6 +484,17 @@ export class BoidsCPUSimulation {
     const cfg = this.config
     const cells = this.adapter.getActiveBoidCells(playerPosition, cfg.spawnRadius)
     if (cells.length === 0) return
+    const preferredCells = cells.filter((cell) => {
+      const cx = (cell.boundsMin.x + cell.boundsMax.x) * 0.5
+      const cy = (cell.boundsMin.y + cell.boundsMax.y) * 0.5
+      const cz = (cell.boundsMin.z + cell.boundsMax.z) * 0.5
+      const dx = shortestAxisDelta(playerPosition.x, cx)
+      const dy = shortestAxisDelta(playerPosition.y, cy)
+      const dz = shortestAxisDelta(playerPosition.z, cz)
+      const ahead = dx * this.lastPlayerFwd.x + dy * this.lastPlayerFwd.y + dz * this.lastPlayerFwd.z
+      return ahead > -cfg.spawnRadius * 0.12
+    })
+    const spawnCells = preferredCells.length > 0 ? preferredCells : cells
 
     const countsByType = new Map<number, number>()
     for (let i = 0; i < this.boids.length; i++) {
@@ -509,7 +520,7 @@ export class BoidsCPUSimulation {
       }
       if (bestDeficit <= 0) break
 
-      const cell = cells[Math.floor(Math.random() * cells.length)]
+      const cell = spawnCells[Math.floor(Math.random() * spawnCells.length)]
       _v.set(
         cell.boundsMin.x + Math.random() * (cell.boundsMax.x - cell.boundsMin.x),
         cell.boundsMin.y + Math.random() * (cell.boundsMax.y - cell.boundsMin.y),

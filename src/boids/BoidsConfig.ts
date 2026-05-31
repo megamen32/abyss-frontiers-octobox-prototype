@@ -18,7 +18,7 @@ function interaction(partial: Partial<BoidTypeInteraction> = {}): BoidTypeIntera
 export const AMBIENT_FISH_TYPE: BoidTypeConfig = {
   typeId: 0,
   name: 'ambientFish',
-  targetCount: 5000,
+  targetCount: 3600,
   maxSpeed: 18,
   minSpeed: 4,
   maxForce: 8,
@@ -49,7 +49,7 @@ export const AMBIENT_FISH_TYPE: BoidTypeConfig = {
 export const COMPANION_FISH_TYPE: BoidTypeConfig = {
   typeId: 1,
   name: 'companionFish',
-  targetCount: 1000,
+  targetCount: 1800,
   maxSpeed: 22,
   minSpeed: 5,
   maxForce: 10,
@@ -151,8 +151,8 @@ export const MINE_TYPE: BoidTypeConfig = {
 export const SHARK_TYPE: BoidTypeConfig = {
   typeId: 5,
   name: 'shark',
-  targetCount: 24,
-  maxSpeed: 34,
+  targetCount: 96,
+  maxSpeed: 38,
   minSpeed: 8,
   maxForce: 22,
   turnRate: 5.2,
@@ -172,9 +172,9 @@ export const SHARK_TYPE: BoidTypeConfig = {
     spread: 3,
     weight: 7.5,
   },
-  scale: 2.2,
-  color: 0x7a8cff,
-  emissiveStrength: 0.35,
+  scale: 3.1,
+  color: 0x8aa0ff,
+  emissiveStrength: 0.62,
   scaleVariation: 0.16,
 }
 
