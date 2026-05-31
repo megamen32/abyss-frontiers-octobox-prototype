@@ -22,6 +22,7 @@ export function createInitialPlayerState(): PlayerState {
     forward: spawnDir.clone(),
     thrustForward: spawnDir.clone(),
     targetThrustForward: spawnDir.clone(),
+    up: new Vector3(0, 1, 0),
     speed: spawnSpeed,
     stallAmount: 0,
     radius: GAME_CONFIG.ship.radius,
@@ -45,6 +46,7 @@ export function updatePlayer(player: PlayerState, dt: number): void {
 
   const steeringBlend = 1 - Math.exp(-GAME_CONFIG.ship.steeringResponsiveness * dt);
   slerpVector(player.thrustForward, player.targetThrustForward, steeringBlend);
+  orthonormalizeShipBasis(player);
 
   const tuning = getRuntimeFlightTuning();
   const baseAcceleration = accelerationAtDepth(player.position.y, tuning.baseAcceleration);
@@ -125,6 +127,7 @@ export function alignPlayerToDirection(player: PlayerState, direction: Vector3, 
   slerpVector(player.forward, normalizedDirection, clampedBlend);
   slerpVector(player.thrustForward, normalizedDirection, clampedBlend);
   slerpVector(player.targetThrustForward, normalizedDirection, clampedBlend);
+  orthonormalizeShipBasis(player);
 }
 
 export function orientationFromLook(direction: Vector3): { yaw: number; pitch: number } {
@@ -143,6 +146,27 @@ export function travelDirection(player: PlayerState): Vector3 {
     return player.thrustForward.clone().normalize();
   }
   return player.forward.clone().normalize();
+}
+
+
+function orthonormalizeShipBasis(player: PlayerState): void {
+  if (player.targetThrustForward.lengthSq() <= 0.0001) {
+    player.targetThrustForward.set(0, 0, 1);
+  }
+  player.targetThrustForward.normalize();
+  if (player.thrustForward.lengthSq() <= 0.0001) {
+    player.thrustForward.copy(player.targetThrustForward);
+  }
+  player.thrustForward.normalize();
+  if (player.up.lengthSq() <= 0.0001) {
+    player.up.set(0, 1, 0);
+  }
+  player.up.addScaledVector(player.targetThrustForward, -player.up.dot(player.targetThrustForward));
+  if (player.up.lengthSq() <= 0.0001) {
+    const fallback = Math.abs(player.targetThrustForward.y) < 0.92 ? new Vector3(0, 1, 0) : new Vector3(1, 0, 0);
+    player.up.copy(fallback).addScaledVector(player.targetThrustForward, -fallback.dot(player.targetThrustForward));
+  }
+  player.up.normalize();
 }
 
 function accelerationAtDepth(positionY: number, baseAcceleration: number): number {

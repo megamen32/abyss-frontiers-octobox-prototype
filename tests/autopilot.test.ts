@@ -98,4 +98,34 @@ describe('AutopilotBot', () => {
     expect(player.velocity.y).toBeLessThanOrEqual(0.01);
   });
 
+
+  it('steers relative to ship local up and keeps upside-down orientation valid', () => {
+    const player = createInitialPlayerState();
+    player.up.set(0, -1, 0);
+    player.targetThrustForward.set(0, 0, 1);
+    for (let i = 0; i < 30; i += 1) {
+      applyKeyboardSteering(player, {
+        forward: 1,
+        right: 0,
+        vertical: 0,
+        boost: false,
+        brake: false,
+        accelerationAdjust: 0,
+        dragAdjust: 0,
+        turnAdjust: 0,
+        restartPressed: false,
+        debugTogglePressed: false,
+        chunkDebugTogglePressed: false,
+        fogTogglePressed: false,
+        debugUiTogglePressed: false,
+        pausePressed: false,
+        autopilotTogglePressed: false,
+        cameraYaw: 0,
+      }, 1 / 60);
+    }
+    expect(Number.isFinite(player.targetThrustForward.x)).toBe(true);
+    expect(Math.abs(player.up.dot(player.targetThrustForward))).toBeLessThan(0.0001);
+    expect(player.up.y).toBeLessThan(0);
+  });
+
 });

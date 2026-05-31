@@ -21,6 +21,7 @@ const COLORS = {
   empty: new Color('#7b8490'),
   portal: new Color('#4d9eff'),
   graph: new Color('#f1de76'),
+  skeleton: new Color('#ff55f6'),
   player: new Color('#f7f7f7'),
   visibleRadius: new Color('#4d9eff'),
   interactiveRadius: new Color('#ffbf69'),
@@ -57,6 +58,14 @@ export class DebugRenderer {
       material.transparent = true;
       material.opacity = 0.48;
       group.add(helper);
+    }
+
+    const chunkCenter = chunk.bounds.min.clone().add(chunk.bounds.max).multiplyScalar(0.5);
+    for (const portal of chunk.portals) {
+      const geometry = new BufferGeometry().setFromPoints([chunkCenter, portal.center.clone()]);
+      const line = new Line(geometry, new LineBasicMaterial({ color: COLORS.skeleton, transparent: true, opacity: 0.92 }));
+      line.renderOrder = 8;
+      group.add(line);
     }
 
     for (const [fromId, toId] of chunk.adjacency) {

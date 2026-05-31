@@ -2,7 +2,6 @@ import { Vector3 } from 'three';
 import { GAME_CONFIG } from '../config';
 import type { ChunkData, InputState, PlayerState } from '../types';
 
-const UP = new Vector3(0, 1, 0);
 const _desired = new Vector3();
 const _toTarget = new Vector3();
 const _avoid = new Vector3();
@@ -69,9 +68,10 @@ export class AutopilotBot {
     }
     _desired.normalize();
 
-    _right.crossVectors(UP, player.targetThrustForward).normalize();
+    const shipUp = player.up.lengthSq() > 0.0001 ? player.up.clone().normalize() : new Vector3(0, 1, 0);
+    _right.crossVectors(shipUp, player.targetThrustForward).normalize();
     const localRight = Math.max(-1, Math.min(1, _desired.dot(_right) * 2.5));
-    let localUp = Math.max(-1, Math.min(1, _desired.dot(UP) * 2.5));
+    let localUp = Math.max(-1, Math.min(1, _desired.dot(shipUp) * 2.5));
     if (surfaceDescentBias > 0 && player.velocity.y > -0.5) {
       localUp = Math.min(localUp, -surfaceDescentBias * 0.35);
     }

@@ -5,11 +5,11 @@ import {
   AmbientLight,
   Color,
   DirectionalLight,
-  Euler,
   Fog,
   Group,
   LineSegments,
   MathUtils,
+  Matrix4,
   Mesh,
   MeshStandardMaterial,
   PerspectiveCamera,
@@ -174,7 +174,7 @@ export class RenderApp {
     this.prevYaw = this.cameraState.yaw;
     this.prevPitch = this.cameraState.pitch;
     this.playerMesh.position.copy(player.position);
-    this.playerMesh.quaternion.setFromEuler(new Euler(-orientation.pitch, orientation.yaw, 0, 'YXZ'));
+    setQuaternionFromForwardUp(this.playerMesh, desiredLookDirection, player.up);
     const rearPoint = player.position.clone().addScaledVector(desiredLookDirection, -0.5);
     const frontPoint = player.position.clone().addScaledVector(desiredLookDirection, 5);
     this.cameraFocus.copy(rearPoint.lerp(frontPoint, 0.5));
@@ -361,9 +361,7 @@ export class RenderApp {
       this.cameraState.pitch = MathUtils.lerp(this.cameraState.pitch, orientation.pitch * 0.65, autoBlend);
     }
     this.playerMesh.position.copy(frame.player.position);
-    this.playerMesh.quaternion.setFromEuler(
-      new Euler(-orientation.pitch, orientation.yaw, 0, 'YXZ'),
-    );
+    setQuaternionFromForwardUp(this.playerMesh, desiredLookDirection, frame.player.up);
     const bank = updateShipBank({
       velocity: frame.player.velocity,
       speed: frame.player.speed,
@@ -1270,6 +1268,29 @@ function chunkDistance(a: ChunkCoord, b: ChunkCoord): number {
 }
 
 
+
+
+const _basisForward = new Vector3();
+const _basisUp = new Vector3();
+const _basisRight = new Vector3();
+const _basisMatrix = new Matrix4();
+
+function setQuaternionFromForwardUp(mesh: Mesh | Group, forward: Vector3, up: Vector3): void {
+  _basisForward.copy(forward.lengthSq() > 0.0001 ? forward : new Vector3(0, 0, 1)).normalize();
+  _basisUp.copy(up.lengthSq() > 0.0001 ? up : new Vector3(0, 1, 0));
+  _basisUp.addScaledVector(_basisForward, -_basisUp.dot(_basisForward));
+  if (_basisUp.lengthSq() <= 0.0001) {
+    _basisUp.set(0, 1, 0).addScaledVector(_basisForward, -_basisForward.y);
+  }
+  if (_basisUp.lengthSq() <= 0.0001) {
+    _basisUp.set(1, 0, 0).addScaledVector(_basisForward, -_basisForward.x);
+  }
+  _basisUp.normalize();
+  _basisRight.crossVectors(_basisUp, _basisForward).normalize();
+  _basisUp.crossVectors(_basisForward, _basisRight).normalize();
+  _basisMatrix.makeBasis(_basisRight, _basisUp, _basisForward);
+  mesh.quaternion.setFromRotationMatrix(_basisMatrix);
+}
 
 function seamAxisOffsets(value: number, margin: number): number[] {
   if (value < margin) {

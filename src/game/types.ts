@@ -253,6 +253,7 @@ export interface PlayerState {
   forward: Vector3;
   thrustForward: Vector3;
   targetThrustForward: Vector3;
+  up: Vector3;
   speed: number;
   stallAmount: number;
   radius: number;
