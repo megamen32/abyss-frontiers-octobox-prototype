@@ -11,6 +11,7 @@ import { placeObstacles } from './obstacles';
 import { placeLoot } from './loot';
 import { placeMines } from './mines';
 import { buildGreedyStaticMesh } from './greedyMesher';
+import { buildSurfaceNetStaticMesh } from './surfaceNets';
 import { detectCaveChunk, generateCaveChunkData } from './caveSystem';
 import { wrapChunkCoord } from '../utils/worldTopology';
 
@@ -124,16 +125,25 @@ export class ChunkGenerator {
         cell.kind = 'obstacle';
       }
     }
+    const terrainStyle = terrainStyleForChunk(coord, seed, bounds);
     const staticMeshStart = performance.now();
-    const staticMeshData = buildGreedyStaticMesh(
-      obstacles
-        .filter((obstacle) => obstacle.type === 'box' && obstacle.motion === 'static')
-        .map((obstacle) => ({
-          min: [obstacle.bounds.min.x, obstacle.bounds.min.y, obstacle.bounds.min.z],
-          max: [obstacle.bounds.max.x, obstacle.bounds.max.y, obstacle.bounds.max.z],
-        })),
-      [bounds.min.x, bounds.min.y, bounds.min.z],
-    );
+    const staticMeshBoxes = obstacles
+      .filter((obstacle) => obstacle.type === 'box' && obstacle.motion === 'static')
+      .map((obstacle) => ({
+        min: [obstacle.bounds.min.x, obstacle.bounds.min.y, obstacle.bounds.min.z] as [number, number, number],
+        max: [obstacle.bounds.max.x, obstacle.bounds.max.y, obstacle.bounds.max.z] as [number, number, number],
+      }));
+    const useSurfaceNet = terrainStyle === 'rounded_cluster' || terrainStyle === 'sparse_boulders';
+    const surfaceMeshData = useSurfaceNet
+      ? buildSurfaceNetStaticMesh(staticMeshBoxes, [bounds.min.x, bounds.min.y, bounds.min.z], {
+        step: GAME_CONFIG.world.meshStepNear,
+        rounding: terrainStyle === 'rounded_cluster' ? 3.2 : 2.4,
+        noise: terrainStyle === 'rounded_cluster' ? 1.25 : 0.75,
+      })
+      : undefined;
+    const staticMeshData = surfaceMeshData && surfaceMeshData.indices.length > 0
+      ? surfaceMeshData
+      : buildGreedyStaticMesh(staticMeshBoxes, [bounds.min.x, bounds.min.y, bounds.min.z]);
     const staticMeshMs = performance.now() - staticMeshStart;
     const lootStart = performance.now();
     const loot = placeLoot(cells, portals, rng);
@@ -155,7 +165,7 @@ export class ChunkGenerator {
       obstacles,
       staticMeshData,
       staticMeshRepresentsObstacles: true,
-      terrainStyle: terrainStyleForChunk(coord, seed, bounds),
+      terrainStyle,
       caveCollisionSamples: undefined,
       loot,
       mines,
