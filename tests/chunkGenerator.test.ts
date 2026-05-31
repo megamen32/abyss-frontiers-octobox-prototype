@@ -162,23 +162,23 @@ describe('ChunkGenerator', () => {
     expect(Number.isFinite(sample.avoidance.length())).toBe(true);
   });
 
-  it('uses rounded obstacle terrain instead of cell-sized boxes', () => {
+  it('snaps tunnel terrain obstacles to full octobox cells for greedy megacubes', () => {
     const generator = new ChunkGenerator(133742);
     const chunk = generator.generate({ x: 0, y: -10, z: 0 });
     expect(chunk.obstacles.length).toBeGreaterThan(0);
-    const roundedCount = chunk.obstacles.filter((obstacle) => obstacle.type === 'sphere').length;
-    expect(roundedCount / chunk.obstacles.length).toBeGreaterThan(0.65);
+    expect(chunk.obstacles.every((obstacle) => obstacle.type === 'box')).toBe(true);
     for (const obstacle of chunk.obstacles) {
       const cell = chunk.cells.find((candidate) => candidate.id === obstacle.cellId);
       expect(cell).toBeDefined();
-      if (obstacle.type === 'sphere') {
-        expect(obstacle.radius).toBeGreaterThan(0);
-        expect(obstacle.radius).toBeLessThanOrEqual(7.5);
-        expect(obstacle.bounds.min.x).toBeCloseTo(obstacle.position.x - obstacle.radius!);
-        expect(obstacle.bounds.max.x).toBeCloseTo(obstacle.position.x + obstacle.radius!);
-      } else {
-        expect(Math.max(obstacle.size!.x, obstacle.size!.y, obstacle.size!.z)).toBeLessThanOrEqual(13);
-      }
+      expect(obstacle.bounds.min.x).toBeCloseTo(cell!.bounds.min.x);
+      expect(obstacle.bounds.min.y).toBeCloseTo(cell!.bounds.min.y);
+      expect(obstacle.bounds.min.z).toBeCloseTo(cell!.bounds.min.z);
+      expect(obstacle.bounds.max.x).toBeCloseTo(cell!.bounds.max.x);
+      expect(obstacle.bounds.max.y).toBeCloseTo(cell!.bounds.max.y);
+      expect(obstacle.bounds.max.z).toBeCloseTo(cell!.bounds.max.z);
+      expect(obstacle.size!.x).toBeCloseTo(cell!.bounds.max.x - cell!.bounds.min.x);
+      expect(obstacle.size!.y).toBeCloseTo(cell!.bounds.max.y - cell!.bounds.min.y);
+      expect(obstacle.size!.z).toBeCloseTo(cell!.bounds.max.z - cell!.bounds.min.z);
     }
   });
 
@@ -468,7 +468,7 @@ describe('ChunkGenerator', () => {
     let chunk = generator.generate({ x: 0, y: -9, z: 0 });
     if (chunk.mines.length === 0) {
       for (let x = -1; x <= 1 && chunk.mines.length === 0; x += 1) {
-        for (let y = -9; y <= -7 && chunk.mines.length === 0; y += 1) {
+        for (let y = -12; y <= -9 && chunk.mines.length === 0; y += 1) {
           for (let z = -1; z <= 1 && chunk.mines.length === 0; z += 1) {
             chunk = generator.generate({ x, y, z });
           }
@@ -488,7 +488,7 @@ describe('ChunkGenerator', () => {
 
     if (chunk.mines.length === 0) {
       for (let x = -1; x <= 1 && chunk.mines.length === 0; x += 1) {
-        for (let y = -9; y <= -7 && chunk.mines.length === 0; y += 1) {
+        for (let y = -12; y <= -9 && chunk.mines.length === 0; y += 1) {
           for (let z = -1; z <= 1 && chunk.mines.length === 0; z += 1) {
             chunk = generator.generate({ x, y, z });
           }
