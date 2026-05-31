@@ -22,6 +22,7 @@ import { FrameProfiler } from './frameProfiler';
 import { createRuntimeBoidsConfig, reduceStoredBoidsBudget } from './runtimeBoidsConfig';
 import { BoidsBudgetGovernor } from './boidsBudgetGovernor';
 import { BoidsSystem } from '../../boids/BoidsSystem';
+import { RuntimeTelemetry } from '../telemetry/telemetry';
 import { BoidBehavior, BoidFlags } from '../../boids/BoidsTypes';
 import { MINE_TYPE, SHARK_TYPE } from '../../boids/BoidsConfig';
 
@@ -81,6 +82,7 @@ export class Game {
   private readonly boidsBudgetGovernor = new BoidsBudgetGovernor();
   private readonly mineBoidIdsByChunk = new Map<string, Set<string>>();
   private readonly autopilot = new AutopilotBot();
+  private readonly telemetry = new RuntimeTelemetry();
   private virtualJoystickEnabled = false;
 
   constructor(root: HTMLElement) {
@@ -118,6 +120,7 @@ export class Game {
     }
     this.render.hud.syncMenuToggle(this.virtualJoystickEnabled);
     this.render.addBoids(this.boids);
+    this.telemetry.installLifecycleFlush();
   }
 
   private frameCount = 0;
@@ -341,6 +344,12 @@ export class Game {
       this.applyAdaptiveBoidsBudget(rawDt);
     });
     const renderStart = performance.now();
+    const depth = depthBelowSurface(this.player.position.y);
+    const timings = {
+      ...this.profiler.snapshot(),
+      ...this.chunkManager.consumeDebugTimings(),
+    };
+    const autopilotEnabled = this.autopilot.isEnabled();
     this.render.updateFrame({
       paused: this.paused,
       player: this.player,
@@ -350,7 +359,7 @@ export class Game {
       seed: this.seed,
       chunkCoord: this.currentChunk,
       distance: shortestWrappedDistance(this.player.position, this.spawnPosition),
-      depth: depthBelowSurface(this.player.position.y),
+      depth,
       dangerLevel,
       depthBand: depthBand.label,
       dangerAccent: depthBand.accent,
@@ -359,16 +368,25 @@ export class Game {
       boidsDebugVisible: this.boidsDebugVisible,
       spawnBudget: this.spawnBudget.getBudget(),
       averageFps: this.spawnBudget.getAverageFps(),
-      timings: {
-        ...this.profiler.snapshot(),
-        ...this.chunkManager.consumeDebugTimings(),
-      },
-      autopilot: this.autopilot.isEnabled(),
+      timings,
+      autopilot: autopilotEnabled,
       virtualJoystickEnabled: this.virtualJoystickEnabled,
     });
     this.profiler.addSample('renderMs', performance.now() - renderStart);
     this.profiler.addSample('frameMs', performance.now() - frameStart);
     this.profiler.addSnapshot(this.chunkManager.consumeDebugTimings());
+    this.telemetry.recordFrame({
+      fps: this.fps,
+      rawDt,
+      timings: this.profiler.snapshot(),
+      boids: this.boids.debug,
+      player: this.player,
+      chunk: this.currentChunk,
+      depth,
+      input: effectiveInput,
+      paused: this.paused,
+      autopilot: autopilotEnabled,
+    });
 
     requestAnimationFrame(this.loop);
   };
