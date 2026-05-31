@@ -8,9 +8,9 @@ import { getRuntimeFlightTuning } from './runtimeTuning';
 
 const SOFT_TURN_ANGLE = MathUtils.degToRad(GAME_CONFIG.ship.softTurnAngleDeg);
 const STALL_ANGLE = MathUtils.degToRad(GAME_CONFIG.ship.stallAngleDeg);
-const DIVE_TURN_BOOST = 92;
-const GLIDE_GRAVITY_ACCEL = 13.0;
-const DIVE_SPEED_CAP_MULTIPLIER = 2.05;
+const DIVE_TURN_BOOST = 54;
+const GLIDE_GRAVITY_ACCEL = 8.8;
+const DIVE_SPEED_CAP_MULTIPLIER = 1.72;
 const DIVE_ENERGY_DRAIN = 0.028;
 const CLIMB_GRAVITY_LOSS = 10.5;
 const SPIN_ENTRY_SPEED_RATIO = 0.42;
@@ -20,7 +20,7 @@ const SPIN_RECOVERY_RATE = 0.55;
 const SPIN_SINK_ACCEL = 9.0;
 const SPIN_ROLL_RATE = 8.0;
 const CRUISE_ACCEL_SCALE = 0.55;
-const INITIAL_SPEED_FRACTION = 0.35;
+const INITIAL_SPEED_FRACTION = 0.18;
 const WORLD_UP = new Vector3(0, 1, 0);
 const AUTO_LEVEL_RATE = 0.85;
 

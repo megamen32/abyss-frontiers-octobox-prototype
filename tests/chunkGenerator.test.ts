@@ -14,7 +14,7 @@ import { applyRuntimeTuning, getRuntimeFlightTuning, resetRuntimeFlightTuning } 
 import { SpawnBudgetController } from '../src/game/simulation/spawnBudget';
 import type { InputState, LeafCell, Obstacle } from '../src/game/types';
 import { applyKeyboardSteering } from '../src/game/simulation/steering';
-import { bandForDangerLevel, depthBelowSurface, worldDangerLevel } from '../src/game/utils/depth';
+import { bandForDangerLevel, depthBelowSurface, surfaceSpawnDensityScale, worldDangerLevel } from '../src/game/utils/depth';
 import { chunkGenerationRadius, fogChunkRenderRadius, fogVisibilityDistance, isChunkInsideViewFrustum } from '../src/game/utils/visibility';
 import { chunkKey, chunkBounds, worldToChunkCoord } from '../src/game/utils/chunk';
 import { WORLD_SIZE, wrapChunkCoord, wrapPosition, shortestWrappedDelta, wrappedChunkDistance } from '../src/game/utils/worldTopology';
@@ -299,6 +299,19 @@ describe('ChunkGenerator', () => {
     }
   });
 
+
+
+  it('keeps spawn terrain and mines sparse but reaches normal density by two hundred meters', () => {
+    const generator = new ChunkGenerator(133742);
+    const spawn = generator.generate(spawnChunkCoord());
+    const twoHundredMeters = generator.generate(spawnChunkOffset(0, -4, 0));
+    expect(surfaceSpawnDensityScale(GAME_CONFIG.world.spawn.y)).toBe(0);
+    expect(surfaceSpawnDensityScale(GAME_CONFIG.world.spawn.y - 200)).toBe(1);
+    expect(spawn.obstacles.length).toBeLessThanOrEqual(2);
+    expect(spawn.mines.length).toBe(0);
+    expect(twoHundredMeters.obstacles.length).toBeGreaterThan(spawn.obstacles.length + 20);
+  });
+
   it('raises world danger and obstacle density with depth', () => {
     const generator = new ChunkGenerator(133742);
     const shallow = generator.generate(spawnChunkCoord());
@@ -389,9 +402,9 @@ describe('ChunkGenerator', () => {
 
 
 
-  it('starts with enough forward speed and slowly auto-levels the local up vector', () => {
+  it('starts with modest forward speed and slowly auto-levels the local up vector', () => {
     const player = createInitialPlayerState();
-    expect(player.velocity.length()).toBeGreaterThan(GAME_CONFIG.ship.maxSpeed * 0.25);
+    expect(player.velocity.length()).toBeGreaterThan(GAME_CONFIG.ship.maxSpeed * 0.12);
     player.velocity.set(0, 0, GAME_CONFIG.ship.maxSpeed * 0.5);
     player.speed = player.velocity.length();
     player.forward.set(0, 0, 1);

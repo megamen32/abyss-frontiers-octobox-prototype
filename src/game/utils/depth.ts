@@ -29,6 +29,12 @@ export function depthProgress(depth: number, rampDistance: number): number {
   return MathUtils.clamp(depth / rampDistance, 0, 1);
 }
 
+export function surfaceSpawnDensityScale(positionY: number): number {
+  const depth = depthBelowSurface(positionY);
+  const raw = MathUtils.clamp((depth - 16) / (200 - 16), 0, 1);
+  return raw * raw * (3 - 2 * raw);
+}
+
 export function worldDangerLevel(positionY: number): number {
   return depthProgress(depthBelowSurface(positionY), GAME_CONFIG.world.depthDifficultyRamp);
 }

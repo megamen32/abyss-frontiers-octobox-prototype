@@ -3,7 +3,7 @@ import type { LeafCell, Obstacle, Portal } from '../types';
 import { GAME_CONFIG } from '../config';
 import { aabbCenter, aabbSize, intersectsAabb } from '../utils/chunk';
 import { SeededRandom } from '../utils/rng';
-import { worldDangerLevel } from '../utils/depth';
+import { surfaceSpawnDensityScale, worldDangerLevel } from '../utils/depth';
 
 export function placeObstacles(cells: LeafCell[], portals: Portal[], rng: SeededRandom): Obstacle[] {
   const isTunnelField = GAME_CONFIG.world.generationProfile === ('tunnel_field' as string);
@@ -21,6 +21,11 @@ export function placeObstacles(cells: LeafCell[], portals: Portal[], rng: Seeded
 
   for (const cell of cells) {
     if (cell.kind === 'free') {
+      continue;
+    }
+    const center = aabbCenter(cell.bounds);
+    const surfaceScale = surfaceSpawnDensityScale(center.y);
+    if (surfaceScale <= 0.001 || rng.next() > surfaceScale) {
       continue;
     }
     if (portals.some((portal) => intersectsAabb(cell.bounds, portal.bounds))) {

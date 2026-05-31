@@ -2,6 +2,7 @@ import { MathUtils, Vector3 } from 'three';
 import { GAME_CONFIG } from '../config';
 import type { LeafCell, Mine, Portal } from '../types';
 import { aabbCenter, aabbSize, intersectsAabb } from '../utils/chunk';
+import { surfaceSpawnDensityScale } from '../utils/depth';
 import { SeededRandom } from '../utils/rng';
 
 function mineRadiusForCell(minEdge: number): number {
@@ -28,7 +29,8 @@ export function placeMines(cells: LeafCell[], portals: Portal[], rng: SeededRand
     if (minEdge < GAME_CONFIG.ship.radius * 3.5) {
       continue;
     }
-    if (rng.next() > 0.16) {
+    const surfaceScale = surfaceSpawnDensityScale(aabbCenter(cell.bounds).y);
+    if (surfaceScale <= 0.001 || rng.next() > 0.16 * surfaceScale) {
       continue;
     }
 
@@ -57,7 +59,7 @@ export function placeMines(cells: LeafCell[], portals: Portal[], rng: SeededRand
     });
   }
 
-  if (mines.length === 0) {
+  if (mines.length === 0 && candidates.some((cell) => surfaceSpawnDensityScale(aabbCenter(cell.bounds).y) > 0.75)) {
     const fallback = candidates.find((cell) => Math.min(...aabbSize(cell.bounds).toArray()) >= GAME_CONFIG.ship.radius * 3.5);
     if (fallback) {
       const size = aabbSize(fallback.bounds);

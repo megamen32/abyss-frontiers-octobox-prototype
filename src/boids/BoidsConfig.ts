@@ -18,7 +18,7 @@ function interaction(partial: Partial<BoidTypeInteraction> = {}): BoidTypeIntera
 export const AMBIENT_FISH_TYPE: BoidTypeConfig = {
   typeId: 0,
   name: 'ambientFish',
-  targetCount: 3600,
+  targetCount: 5000,
   maxSpeed: 18,
   minSpeed: 4,
   maxForce: 8,
@@ -49,7 +49,7 @@ export const AMBIENT_FISH_TYPE: BoidTypeConfig = {
 export const COMPANION_FISH_TYPE: BoidTypeConfig = {
   typeId: 1,
   name: 'companionFish',
-  targetCount: 1800,
+  targetCount: 2400,
   maxSpeed: 22,
   minSpeed: 5,
   maxForce: 10,

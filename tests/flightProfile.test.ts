@@ -147,10 +147,10 @@ describe('ship flight profile diagnostics', () => {
       finalUpDotWorld: Number(player.up.dot(new Vector3(0, 1, 0)).toFixed(3)),
     }));
 
-    expect(createInitialPlayerState().velocity.length()).toBeGreaterThan(GAME_CONFIG.ship.maxSpeed * 0.25);
+    expect(createInitialPlayerState().velocity.length()).toBeGreaterThan(GAME_CONFIG.ship.maxSpeed * 0.12);
     expect(afterSideTurnSpeed).toBeLessThan(afterStraightSpeed + 2.5);
-    expect(afterDiveSpeed).toBeGreaterThan(afterStraightSpeed * 1.9);
-    expect(afterDiveSpeed).toBeGreaterThan(afterSideTurnSpeed * 2.5);
+    expect(afterDiveSpeed).toBeGreaterThan(afterStraightSpeed * 1.35);
+    expect(afterDiveSpeed).toBeGreaterThan(afterSideTurnSpeed * 1.6);
     expect(afterDiveVelY).toBeLessThan(-1);
     expect(afterClimbSpeed).toBeLessThan(afterDiveSpeed * 0.72);
     expect(energyAfterSecondDive).toBeLessThan(energyAfterFirstDive);
