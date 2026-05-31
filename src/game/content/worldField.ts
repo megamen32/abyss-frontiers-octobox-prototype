@@ -48,9 +48,49 @@ function sampleClearance(position: Vector3, seed: number): number {
 }
 
 function valueNoise(position: Vector3, seed: number): number {
-  const scale = GAME_CONFIG.world.meshStepFar;
-  const x = Math.floor(position.x / scale);
-  const y = Math.floor(position.y / scale);
-  const z = Math.floor(position.z / scale);
-  return hashInts(seed, 91, x, y, z) / 0xffffffff;
+  // Smooth fBM value noise. The old hash-per-cell version changed only at 32m
+  // grid boundaries, which made the terrain look like square pillars. This keeps
+  // deterministic hash lattice samples, but blends them with quintic smoothing and
+  // combines a few octaves so tunnel radii vary organically instead of snapping.
+  const baseScale = GAME_CONFIG.world.meshStepFar * 2;
+  let amplitude = 0.55;
+  let frequency = 1 / baseScale;
+  let total = 0;
+  let weight = 0;
+  for (let octave = 0; octave < 4; octave += 1) {
+    total += smoothValueNoise3(position.x * frequency, position.y * frequency, position.z * frequency, seed, octave) * amplitude;
+    weight += amplitude;
+    amplitude *= 0.5;
+    frequency *= 2.03;
+  }
+  return weight > 0 ? total / weight : 0.5;
+}
+
+function smoothValueNoise3(x: number, y: number, z: number, seed: number, octave: number): number {
+  const ix = Math.floor(x);
+  const iy = Math.floor(y);
+  const iz = Math.floor(z);
+  const fx = smoothstep01(x - ix);
+  const fy = smoothstep01(y - iy);
+  const fz = smoothstep01(z - iz);
+
+  const x00 = lerp(latticeNoise(seed, octave, ix, iy, iz), latticeNoise(seed, octave, ix + 1, iy, iz), fx);
+  const x10 = lerp(latticeNoise(seed, octave, ix, iy + 1, iz), latticeNoise(seed, octave, ix + 1, iy + 1, iz), fx);
+  const x01 = lerp(latticeNoise(seed, octave, ix, iy, iz + 1), latticeNoise(seed, octave, ix + 1, iy, iz + 1), fx);
+  const x11 = lerp(latticeNoise(seed, octave, ix, iy + 1, iz + 1), latticeNoise(seed, octave, ix + 1, iy + 1, iz + 1), fx);
+  const y0 = lerp(x00, x10, fy);
+  const y1 = lerp(x01, x11, fy);
+  return lerp(y0, y1, fz);
+}
+
+function latticeNoise(seed: number, octave: number, x: number, y: number, z: number): number {
+  return hashInts(seed, 91 + octave * 131, x, y, z) / 0xffffffff;
+}
+
+function smoothstep01(t: number): number {
+  return t * t * t * (t * (t * 6 - 15) + 10);
+}
+
+function lerp(a: number, b: number, t: number): number {
+  return a + (b - a) * t;
 }
