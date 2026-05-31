@@ -1,0 +1,103 @@
+.player-card {
+  padding: 0;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+  overflow: visible;
+}
+
+.player-card::before {
+  display: none;
+}
+
+.gauges {
+  align-items: flex-end;
+  gap: 0.8em;
+  padding: 0.2em;
+}
+
+.gauge-col {
+  display: grid;
+  grid-template-rows: auto auto;
+  grid-template-columns: auto auto;
+  column-gap: 0.42em;
+  row-gap: 0.1em;
+  align-items: end;
+  justify-items: center;
+}
+
+.gauge-value {
+  display: none;
+}
+
+.gauge-sub {
+  grid-column: 2;
+  grid-row: 2;
+  font-size: 0.62em;
+  letter-spacing: 0.1em;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  opacity: 0.78;
+}
+
+.mini-gauge {
+  grid-column: 1;
+  grid-row: 1 / span 2;
+  width: 0.82em;
+  height: 5.6em;
+  display: flex;
+  align-items: flex-end;
+  border-radius: 999px 999px 0 0;
+  background: rgba(3, 13, 23, 0.68);
+  border: 0;
+  box-shadow: inset 0 0 0 1px rgba(111, 209, 255, 0.08), 0 0 18px rgba(0, 0, 0, 0.22);
+  margin: 0;
+}
+
+.mini-gauge-fill {
+  width: 100%;
+  height: var(--fill);
+  border-radius: 999px 999px 0 0;
+  background: linear-gradient(0deg, color-mix(in srgb, var(--accent) 52%, #04111a), var(--accent));
+  transition: height 180ms ease-out, background 180ms ease-out, box-shadow 180ms ease-out;
+}
+
+.stall-col {
+  min-width: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.loot-col {
+  display: none;
+}
+
+.pause-overlay {
+  z-index: 30;
+}
+
+.joystick-base,
+.vertical-btn {
+  z-index: 8;
+}
+
+.pause-resume-btn {
+  display: block;
+  width: 100%;
+  margin-top: 1em;
+  border: 0;
+  border-radius: 999px;
+  padding: 0.72em 1em;
+  font: inherit;
+  font-weight: 700;
+  color: #04111a;
+  background: linear-gradient(180deg, #9fffe0 0%, #6fd1ff 100%);
+  cursor: pointer;
+}
+
+@media (max-width: 480px) {
+  .mini-gauge { height: 4.8em; }
+  .gauges { gap: 0.55em; }
+}
