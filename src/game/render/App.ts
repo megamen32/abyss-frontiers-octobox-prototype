@@ -116,6 +116,9 @@ export class RenderApp {
   private fogEnabled = true;
   private smoothFogFar = fogVisibilityDistance();
   private pointerLocked = false;
+  private orbitPointerId: number | null = null;
+  private orbitPointerLastX = 0;
+  private orbitPointerLastY = 0;
   private boids: BoidsSystem | null = null;
   private shaderTime = 0;
   /** World-space points (boss, explosion, etc.) that must also be visible. */
@@ -131,6 +134,7 @@ export class RenderApp {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.renderer.setClearColor(new Color(GAME_CONFIG.visuals.fogColor));
+    this.renderer.domElement.style.touchAction = 'none';
     this.viewport.append(this.renderer.domElement);
 
     this.scene.fog = this.sceneFog;
@@ -240,8 +244,17 @@ export class RenderApp {
   }
 
   applyGamepadCameraYaw(delta: number): void {
-    this.cameraState.yaw += delta;
-    if (Math.abs(delta) > 0.001) {
+    this.applyCameraOrbitDelta(delta, 0, 1, 1);
+  }
+
+  private applyCameraOrbitDelta(deltaX: number, deltaY: number, yawScale = 0.0028, pitchScale = 0.0024): void {
+    this.cameraState.yaw += deltaX * yawScale;
+    this.cameraState.pitch = MathUtils.clamp(
+      this.cameraState.pitch - deltaY * pitchScale,
+      GAME_CONFIG.camera.pitchMin,
+      GAME_CONFIG.camera.pitchMax,
+    );
+    if (Math.abs(deltaX) > 0.001 || Math.abs(deltaY) > 0.001) {
       this.cameraState.lastManualLookAt = performance.now() * 0.001;
     }
   }
@@ -1160,6 +1173,7 @@ export class RenderApp {
 
   private installInput(): void {
     this.renderer.domElement.addEventListener('click', async () => {
+      if (isCoarsePointer()) return;
       if (!this.pointerLocked) {
         await this.renderer.domElement.requestPointerLock();
       }
@@ -1171,14 +1185,34 @@ export class RenderApp {
       if (!this.pointerLocked) {
         return;
       }
-      this.cameraState.yaw += event.movementX * 0.0028;
-      this.cameraState.pitch = MathUtils.clamp(
-        this.cameraState.pitch - event.movementY * 0.0024,
-        GAME_CONFIG.camera.pitchMin,
-        GAME_CONFIG.camera.pitchMax,
-      );
-      this.cameraState.lastManualLookAt = performance.now() * 0.001;
+      this.applyCameraOrbitDelta(event.movementX, event.movementY);
     });
+
+    this.renderer.domElement.addEventListener('pointerdown', (event) => {
+      if (event.pointerType === 'mouse' || this.orbitPointerId !== null) return;
+      this.orbitPointerId = event.pointerId;
+      this.orbitPointerLastX = event.clientX;
+      this.orbitPointerLastY = event.clientY;
+      this.renderer.domElement.setPointerCapture?.(event.pointerId);
+      event.preventDefault();
+    }, { passive: false });
+    this.renderer.domElement.addEventListener('pointermove', (event) => {
+      if (event.pointerId !== this.orbitPointerId) return;
+      const dx = event.clientX - this.orbitPointerLastX;
+      const dy = event.clientY - this.orbitPointerLastY;
+      this.orbitPointerLastX = event.clientX;
+      this.orbitPointerLastY = event.clientY;
+      this.applyCameraOrbitDelta(dx, dy, 0.0042, 0.0036);
+      event.preventDefault();
+    }, { passive: false });
+    const endOrbit = (event: PointerEvent) => {
+      if (event.pointerId !== this.orbitPointerId) return;
+      this.orbitPointerId = null;
+      this.renderer.domElement.releasePointerCapture?.(event.pointerId);
+      event.preventDefault();
+    };
+    this.renderer.domElement.addEventListener('pointerup', endOrbit, { passive: false });
+    this.renderer.domElement.addEventListener('pointercancel', endOrbit, { passive: false });
   }
 
   private onResize = (): void => {
@@ -1188,6 +1222,12 @@ export class RenderApp {
     this.seamCamera.updateProjectionMatrix();
     this.renderer.setSize(window.innerWidth, window.innerHeight);
   };
+}
+
+
+function isCoarsePointer(): boolean {
+  return (typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0)
+    || (typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches);
 }
 
 function dampAngle(current: number, target: number, blend: number): number {
