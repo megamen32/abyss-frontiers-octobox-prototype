@@ -77,7 +77,7 @@ export class AutopilotBot {
       right: localRight,
       vertical: 0,
       boost,
-      brake: avoidStrength > 0.85,
+      brake: false,
       accelerationAdjust: 0,
       dragAdjust: 0,
       turnAdjust: 0,
