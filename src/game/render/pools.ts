@@ -79,19 +79,11 @@ class ObjectPool<T extends Object3D> {
 export class RenderPools {
   readonly sphereObstacleGeometry = new IcosahedronGeometry(1, 2);
   readonly sphereObstacleMaterial = new MeshStandardMaterial({
-    color: new Color('#21182d'),
-    emissive: new Color('#0a1638'),
-    emissiveIntensity: 0.55,
-    roughness: 0.86,
-    metalness: 0.18,
+    color: new Color('#a4563f'),
+    emissive: new Color('#2a120c'),
+    roughness: 0.74,
+    metalness: 0.08,
   });
-  readonly abyssRockMaterials = [
-    this.sphereObstacleMaterial,
-    new MeshStandardMaterial({ color: new Color('#30204a'), emissive: new Color('#24105a'), emissiveIntensity: 0.72, roughness: 0.9, metalness: 0.12 }),
-    new MeshStandardMaterial({ color: new Color('#183142'), emissive: new Color('#043b64'), emissiveIntensity: 0.62, roughness: 0.82, metalness: 0.2 }),
-    new MeshStandardMaterial({ color: new Color('#4b2a38'), emissive: new Color('#45102d'), emissiveIntensity: 0.54, roughness: 0.88, metalness: 0.14 }),
-    new MeshStandardMaterial({ color: new Color('#5a3a2c'), emissive: new Color('#2a130a'), emissiveIntensity: 0.5, roughness: 0.92, metalness: 0.1 }),
-  ];
   readonly boxObstacleGeometry = new BoxGeometry(1, 1, 1);
   readonly boxObstacleMaterial = new MeshStandardMaterial({
     color: new Color('#b46843'),
@@ -259,9 +251,7 @@ export class RenderPools {
 
   constructor() {
     if (GAME_CONFIG.visuals.fogDitherEnabled) {
-      for (const material of this.abyssRockMaterials) {
-        patchDither(material);
-      }
+      patchDither(this.sphereObstacleMaterial);
       patchDither(this.boxObstacleMaterial);
       patchDither(this.coinMaterial);
       patchDither(this.chestMaterial);
