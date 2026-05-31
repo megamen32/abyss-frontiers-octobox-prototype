@@ -40,6 +40,7 @@ import { createBlackHoleEntrance, createStaticChunkMesh, isRepresentedByStaticCh
 import { updateShipBank } from './shipBank';
 import { computeCameraRig, shipAnchorsToWorld } from './cameraRig';
 import { setFogFade } from './fogDither';
+import { shortestWrappedDelta } from '../utils/worldTopology';
 import { MTLLoader } from 'three/examples/jsm/loaders/MTLLoader.js';
 import { OBJLoader } from 'three/examples/jsm/loaders/OBJLoader.js';
 
@@ -484,6 +485,10 @@ export class RenderApp {
     renderTimings.visibleChunks = visibleChunks;
     renderTimings.staticMeshChunks = staticMeshChunks;
     this.performanceCapture.record(frame.fps, renderTimings);
+    const relativePosition = shortestWrappedDelta(
+      new Vector3(GAME_CONFIG.world.spawn.x, GAME_CONFIG.world.spawn.y, GAME_CONFIG.world.spawn.z),
+      frame.player.position,
+    );
     this.hud.render({
       hp: frame.player.hp,
       loot: frame.player.loot,
@@ -493,9 +498,9 @@ export class RenderApp {
       distance: frame.distance,
       depth: frame.depth,
       position: {
-        x: frame.player.position.x,
-        y: frame.player.position.y,
-        z: frame.player.position.z,
+        x: relativePosition.x,
+        y: relativePosition.y,
+        z: relativePosition.z,
       },
       speed: frame.player.speed,
       stallAmount: frame.player.stallAmount,
