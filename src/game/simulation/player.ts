@@ -8,7 +8,17 @@ import { getRuntimeFlightTuning } from './runtimeTuning';
 
 const SOFT_TURN_ANGLE = MathUtils.degToRad(GAME_CONFIG.ship.softTurnAngleDeg);
 const STALL_ANGLE = MathUtils.degToRad(GAME_CONFIG.ship.stallAngleDeg);
-const DIVE_TURN_BOOST = 46;
+const DIVE_TURN_BOOST = 92;
+const GLIDE_GRAVITY_ACCEL = 13.0;
+const DIVE_SPEED_CAP_MULTIPLIER = 2.05;
+const DIVE_ENERGY_DRAIN = 0.028;
+const CLIMB_GRAVITY_LOSS = 10.5;
+const SPIN_ENTRY_SPEED_RATIO = 0.42;
+const SPIN_ENTRY_STALL = 0.35;
+const SPIN_BUILD_RATE = 24.0;
+const SPIN_RECOVERY_RATE = 0.55;
+const SPIN_SINK_ACCEL = 9.0;
+const SPIN_ROLL_RATE = 8.0;
 const CRUISE_ACCEL_SCALE = 0.55;
 const INITIAL_SPEED_FRACTION = 0.35;
 const WORLD_UP = new Vector3(0, 1, 0);
@@ -27,6 +37,8 @@ export function createInitialPlayerState(): PlayerState {
     up: new Vector3(0, 1, 0),
     speed: spawnSpeed,
     stallAmount: 0,
+    glideEnergy: 1,
+    spinAmount: 0,
     radius: GAME_CONFIG.ship.radius,
     hp: GAME_CONFIG.ship.hp,
     loot: 0,
@@ -65,20 +77,42 @@ export function updatePlayer(player: PlayerState, dt: number): void {
   const diveIntent = smoothstep(0.12, 0.85, -player.thrustForward.y);
   const climbIntent = smoothstep(0.08, 0.7, player.thrustForward.y);
   const sideSlipIntent = player.stallAmount * (1 - smoothstep(0.18, 0.82, Math.abs(player.thrustForward.y)));
-  const diveAcceleration = DIVE_TURN_BOOST * recoveryFromTurn * diveIntent * MathUtils.lerp(1, 0.25, speedRatio);
-  const speedLimitDrag = speedRatio > 0.8
-    ? ((speedRatio - 0.8) / 0.2) ** 2 * GAME_CONFIG.ship.speedLimitExtraDrag
+  const diveCapMultiplier = MathUtils.lerp(1, DIVE_SPEED_CAP_MULTIPLIER, diveIntent * player.glideEnergy);
+  const dynamicMaxSpeed = GAME_CONFIG.ship.maxSpeed * diveCapMultiplier;
+  const dynamicSpeedRatio = MathUtils.clamp(speed / dynamicMaxSpeed, 0, 1);
+  const diveAcceleration = DIVE_TURN_BOOST
+    * recoveryFromTurn
+    * diveIntent
+    * player.glideEnergy
+    * MathUtils.lerp(1, 0.12, dynamicSpeedRatio);
+  const gravityAlongNose = GLIDE_GRAVITY_ACCEL * (-player.thrustForward.y);
+  const climbLoss = CLIMB_GRAVITY_LOSS * climbIntent * MathUtils.lerp(0.45, 1.25, speedRatio);
+  const speedLimitDrag = dynamicSpeedRatio > 0.82
+    ? ((dynamicSpeedRatio - 0.82) / 0.18) ** 2 * GAME_CONFIG.ship.speedLimitExtraDrag
     : 0;
-  const totalDrag = tuning.baseDrag * 0.55
+  updateSpin(player, speedRatio, dt);
+  const totalDrag = tuning.baseDrag * 0.45
     + turnRatio * GAME_CONFIG.ship.turnDrag * 0.45
     + player.stallAmount * GAME_CONFIG.ship.stallDrag * 0.28
     + sideSlipIntent * GAME_CONFIG.ship.stallDrag * 0.85
-    + climbIntent * GAME_CONFIG.ship.stallDrag * 0.45
+    + climbIntent * GAME_CONFIG.ship.stallDrag * 0.55
+    + player.spinAmount * GAME_CONFIG.ship.stallDrag * 1.4
     + speedLimitDrag;
 
-  player.velocity.addScaledVector(player.thrustForward, (cruiseAcceleration * thrustEfficiency + diveAcceleration) * dt);
+  player.velocity.addScaledVector(
+    player.thrustForward,
+    (cruiseAcceleration * thrustEfficiency + diveAcceleration + gravityAlongNose - climbLoss) * dt,
+  );
+  if (player.spinAmount > 0.001) {
+    player.velocity.y -= SPIN_SINK_ACCEL * player.spinAmount * dt;
+  }
   player.velocity.multiplyScalar(Math.max(0, 1 - totalDrag * dt));
-  clampLength(player.velocity, GAME_CONFIG.ship.maxSpeed);
+  clampLength(player.velocity, dynamicMaxSpeed);
+  player.glideEnergy = MathUtils.clamp(
+    player.glideEnergy - diveIntent * MathUtils.smoothstep(speedRatio, 0.55, 1) * DIVE_ENERGY_DRAIN * dt,
+    0.68,
+    1,
+  );
 
   player.speed = player.velocity.length();
   const desiredForward = player.targetThrustForward.lengthSq() > 0.0001
@@ -93,6 +127,7 @@ export function updatePlayer(player: PlayerState, dt: number): void {
   const intentTurnBoost = smoothstep(MathUtils.degToRad(3), Math.PI * 0.5, forwardError);
   const visualBlend = 1 - Math.exp(-(visualTurnRate * 0.34 + intentTurnBoost * 8) * dt);
   slerpVector(player.forward, desiredForward, visualBlend);
+  applySpinVisuals(player, dt);
   autoLevelUp(player, dt);
 
   player.position.addScaledVector(player.velocity, dt);
@@ -101,6 +136,30 @@ export function updatePlayer(player: PlayerState, dt: number): void {
 }
 
 
+
+
+function updateSpin(player: PlayerState, speedRatio: number, dt: number): void {
+  const lowSpeed = 1 - smoothstep(SPIN_ENTRY_SPEED_RATIO * 0.65, SPIN_ENTRY_SPEED_RATIO, speedRatio);
+  const highAoA = smoothstep(SPIN_ENTRY_STALL, 0.96, player.stallAmount);
+  const entryTarget = MathUtils.clamp(lowSpeed * highAoA, 0, 1);
+  const spinTarget = entryTarget > 0.05 || (player.spinAmount > 0.25 && player.stallAmount > SPIN_ENTRY_STALL * 0.5)
+    ? Math.max(entryTarget, 0.92)
+    : 0;
+  const rate = spinTarget > player.spinAmount ? SPIN_BUILD_RATE : SPIN_RECOVERY_RATE;
+  player.spinAmount += (spinTarget - player.spinAmount) * (1 - Math.exp(-rate * dt));
+  player.spinAmount = MathUtils.clamp(player.spinAmount, 0, 1);
+}
+
+function applySpinVisuals(player: PlayerState, dt: number): void {
+  if (player.spinAmount <= 0.001) return;
+  const rollAxis = player.thrustForward.lengthSq() > 0.0001 ? player.thrustForward : player.forward;
+  player.up.applyAxisAngle(rollAxis.clone().normalize(), SPIN_ROLL_RATE * player.spinAmount * dt);
+  const downward = new Vector3(0, -1, 0).addScaledVector(player.thrustForward, -new Vector3(0, -1, 0).dot(player.thrustForward));
+  if (downward.lengthSq() > 0.0001) {
+    downward.normalize();
+    slerpVector(player.targetThrustForward, downward, player.spinAmount * 0.025);
+  }
+}
 
 function ensurePlayerUp(player: PlayerState): void {
   if (player.up.lengthSq() <= 0.0001) {

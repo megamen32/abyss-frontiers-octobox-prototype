@@ -49,6 +49,8 @@ interface Sample {
   stall: number;
   upDotWorld: number;
   dragProxy: number;
+  glideEnergy: number;
+  spin: number;
 }
 
 function sample(phase: string, t: number, player: PlayerState, prevVelocity: Vector3, dt: number): Sample {
@@ -70,6 +72,8 @@ function sample(phase: string, t: number, player: PlayerState, prevVelocity: Vec
     stall: Number(player.stallAmount.toFixed(3)),
     upDotWorld: Number(player.up.dot(new Vector3(0, 1, 0)).toFixed(3)),
     dragProxy: Number(Math.max(0, -accelSpeed).toFixed(3)),
+    glideEnergy: Number(player.glideEnergy.toFixed(3)),
+    spin: Number(player.spinAmount.toFixed(3)),
   };
 }
 
@@ -111,10 +115,21 @@ describe('ship flight profile diagnostics', () => {
     runPhase(player, 'near-vertical dive', 3, () => input(), rows);
     const afterDiveSpeed = player.velocity.length();
     const afterDiveVelY = player.velocity.y;
+    const energyAfterFirstDive = player.glideEnergy;
 
     setDirection(player, new Vector3(0, 0.98, 0.2));
     runPhase(player, 'near-vertical climb', 3, () => input(), rows);
     const afterClimbSpeed = player.velocity.length();
+
+    setDirection(player, new Vector3(0, -0.98, 0.2));
+    runPhase(player, 'second dive after energy loss', 2, () => input(), rows);
+    const afterSecondDiveSpeed = player.velocity.length();
+    const energyAfterSecondDive = player.glideEnergy;
+
+    player.velocity.set(0, 0, GAME_CONFIG.ship.maxSpeed * 0.12);
+    setDirection(player, new Vector3(1, 0, 0));
+    runPhase(player, 'low-speed high-AoA spin', 2, () => input(), rows);
+    const spinAfterStall = player.spinAmount;
 
     console.log('\nFLIGHT_PROFILE_ROWS');
     console.table(rows);
@@ -124,15 +139,22 @@ describe('ship flight profile diagnostics', () => {
       afterDiveSpeed: Number(afterDiveSpeed.toFixed(3)),
       afterDiveVelY: Number(afterDiveVelY.toFixed(3)),
       afterClimbSpeed: Number(afterClimbSpeed.toFixed(3)),
+      afterSecondDiveSpeed: Number(afterSecondDiveSpeed.toFixed(3)),
+      energyAfterFirstDive: Number(energyAfterFirstDive.toFixed(3)),
+      energyAfterSecondDive: Number(energyAfterSecondDive.toFixed(3)),
+      spinAfterStall: Number(spinAfterStall.toFixed(3)),
       finalPosition: player.position.toArray().map((v) => Number(v.toFixed(2))),
       finalUpDotWorld: Number(player.up.dot(new Vector3(0, 1, 0)).toFixed(3)),
     }));
 
     expect(createInitialPlayerState().velocity.length()).toBeGreaterThan(GAME_CONFIG.ship.maxSpeed * 0.25);
     expect(afterSideTurnSpeed).toBeLessThan(afterStraightSpeed + 2.5);
-    expect(afterDiveSpeed).toBeGreaterThan(afterSideTurnSpeed);
+    expect(afterDiveSpeed).toBeGreaterThan(afterStraightSpeed * 1.9);
+    expect(afterDiveSpeed).toBeGreaterThan(afterSideTurnSpeed * 2.5);
     expect(afterDiveVelY).toBeLessThan(-1);
-    expect(afterClimbSpeed).toBeLessThan(afterDiveSpeed);
-    expect(player.up.dot(new Vector3(0, 1, 0))).toBeGreaterThan(0.15);
+    expect(afterClimbSpeed).toBeLessThan(afterDiveSpeed * 0.72);
+    expect(energyAfterSecondDive).toBeLessThan(energyAfterFirstDive);
+    expect(spinAfterStall).toBeGreaterThan(0.3);
+    expect(player.up.dot(new Vector3(0, 1, 0))).toBeGreaterThan(-0.3);
   });
 });

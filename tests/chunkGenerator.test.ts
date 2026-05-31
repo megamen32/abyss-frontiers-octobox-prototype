@@ -457,6 +457,36 @@ describe('ChunkGenerator', () => {
 
 
 
+
+
+  it('dives can exceed cruise speed while spending glide energy', () => {
+    const player = createInitialPlayerState();
+    player.velocity.set(0, 0, GAME_CONFIG.ship.maxSpeed * 0.45);
+    player.speed = player.velocity.length();
+    player.thrustForward.set(0, -0.92, 0.38).normalize();
+    player.targetThrustForward.copy(player.thrustForward);
+    const startSpeed = player.velocity.length();
+    for (let i = 0; i < 180; i += 1) {
+      updatePlayer(player, 1 / 60);
+    }
+    expect(player.velocity.length()).toBeGreaterThan(startSpeed * 1.9);
+    expect(player.velocity.length()).toBeGreaterThan(GAME_CONFIG.ship.maxSpeed);
+    expect(player.glideEnergy).toBeLessThan(1);
+  });
+
+  it('enters a spin when high angle of attack is held at low speed', () => {
+    const player = createInitialPlayerState();
+    player.velocity.set(0, 0, GAME_CONFIG.ship.maxSpeed * 0.12);
+    player.speed = player.velocity.length();
+    player.thrustForward.set(1, 0, 0);
+    player.targetThrustForward.copy(player.thrustForward);
+    for (let i = 0; i < 120; i += 1) {
+      updatePlayer(player, 1 / 60);
+    }
+    expect(player.spinAmount).toBeGreaterThan(0.3);
+    expect(player.velocity.y).toBeLessThan(-1);
+  });
+
   it('dive turns gain downward speed while climb turns bleed speed', () => {
     const dive = createInitialPlayerState();
     dive.velocity.set(0, 0, GAME_CONFIG.ship.maxSpeed * 0.45);

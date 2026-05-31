@@ -257,6 +257,8 @@ export interface PlayerState {
   up: Vector3;
   speed: number;
   stallAmount: number;
+  glideEnergy: number;
+  spinAmount: number;
   radius: number;
   hp: number;
   loot: number;
