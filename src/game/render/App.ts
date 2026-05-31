@@ -107,14 +107,14 @@ export class RenderApp {
     GAME_CONFIG.world.spawn.y,
     GAME_CONFIG.world.spawn.z + GAME_CONFIG.camera.lookAheadMin,
   );
-  private readonly sceneFog = new Fog(new Color(GAME_CONFIG.visuals.fogColor), 0, fogVisibilityDistance());
+  private readonly sceneFog = new Fog(new Color(GAME_CONFIG.visuals.fogColor), 0, GAME_CONFIG.world.chunkSize * 1.5);
   private readonly ambientLight = new AmbientLight(new Color('#8fb8d2'), GAME_CONFIG.visuals.surfaceAmbientIntensity);
   private readonly skySphere = this.createSkySphere();
   private debugEnabled: boolean = GAME_CONFIG.visuals.debugEnabled;
   private chunkDebugEnabled: boolean = GAME_CONFIG.visuals.debugEnabled;
   private debugUiVisible = false;
   private fogEnabled = true;
-  private smoothFogFar = fogVisibilityDistance();
+  private smoothFogFar = GAME_CONFIG.world.chunkSize * 1.5;
   private pointerLocked = false;
   private orbitPointerId: number | null = null;
   private orbitPointerLastX = 0;
@@ -380,7 +380,7 @@ export class RenderApp {
     const chunkUpdateStart = performance.now();
     let visibleChunks = 0;
     let staticMeshChunks = 0;
-    let maxForwardChunkDist = 0;
+    const readyForwardChunkDists: number[] = [];
     const playerPos = frame.player.position;
     if (!frame.paused) {
       this.shaderTime += 1 / Math.max(1, frame.fps);
@@ -411,10 +411,10 @@ export class RenderApp {
         const dy = cy - playerPos.y;
         const dz = cz - playerPos.z;
         const dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
-        if (dist > 1) {
+        if (dist > 1 && chunkRender.staticMesh) {
           const forwardness = (dx * camForward.x + dy * camForward.y + dz * camForward.z) / dist;
           if (forwardness > 0.1) {
-            maxForwardChunkDist = Math.max(maxForwardChunkDist, dist);
+            readyForwardChunkDists.push(dist);
           }
         }
       } else {
@@ -479,7 +479,7 @@ export class RenderApp {
 
     renderTimings.renderHudCameraMs = performance.now() - hudCameraStart;
 
-    this.updateDepthVisuals(frame.dangerLevel, maxForwardChunkDist);
+    this.updateDepthVisuals(frame.dangerLevel, this.reliableForwardFogDistance(readyForwardChunkDists));
     const fogColor = this.sceneFog.color;
     const fogRgb = { r: fogColor.r, g: fogColor.g, b: fogColor.b };
     if (this.boids) {
@@ -1062,6 +1062,25 @@ export class RenderApp {
     return offsets;
   }
 
+
+  private reliableForwardFogDistance(distances: number[]): number {
+    const chunkSize = GAME_CONFIG.world.chunkSize;
+    const minFogFar = chunkSize * 1.5;
+    if (distances.length === 0) {
+      return 0;
+    }
+    const sorted = [...distances].sort((a, b) => a - b);
+    let reliable = minFogFar;
+    for (const distance of sorted) {
+      if (distance <= reliable + chunkSize * 1.75) {
+        reliable = Math.max(reliable, distance);
+      } else {
+        break;
+      }
+    }
+    return reliable;
+  }
+
   private updateDepthVisuals(dangerLevel: number, maxForwardChunkDist: number): void {
     const d = dangerLevel;
     const fogColor = new Color(GAME_CONFIG.visuals.fogColor).lerp(new Color(GAME_CONFIG.visuals.abyssFogColor), d);
@@ -1074,7 +1093,7 @@ export class RenderApp {
       ? Math.min(configFogFar, maxForwardChunkDist + chunkSize * 0.75)
       : minFogFar;
     const clampedFogFar = Math.max(minFogFar, targetFogFar);
-    const blendSpeed = 3.5;
+    const blendSpeed = clampedFogFar < this.smoothFogFar ? 9.0 : 2.2;
     const dt = 1 / 60;
     this.smoothFogFar += (clampedFogFar - this.smoothFogFar) * (1 - Math.exp(-blendSpeed * dt));
 
