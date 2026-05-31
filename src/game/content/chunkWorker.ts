@@ -2,7 +2,7 @@
 
 import { ChunkGenerator } from './chunkGenerator';
 import { dehydrateChunk } from './chunkPayload';
-import type { ChunkBuildTimings, ChunkCoord, Face } from '../types';
+import type { ChunkBuildTimings, ChunkCoord, Face, TerrainMeshQuality } from '../types';
 
 interface GenerateChunkRequest {
   type: 'generate';
@@ -11,6 +11,7 @@ interface GenerateChunkRequest {
   forceCaveEntranceFace?: Face;
   forceCaveClusterCenter?: ChunkCoord;
   forceCaveMouthRadiusChunks?: number;
+  terrainMeshQuality?: TerrainMeshQuality;
 }
 
 interface GenerateChunkResponse {
@@ -35,6 +36,7 @@ self.onmessage = (event: MessageEvent<GenerateChunkRequest>) => {
     forceCaveEntranceFace: event.data.forceCaveEntranceFace,
     forceCaveClusterCenter: event.data.forceCaveClusterCenter,
     forceCaveMouthRadiusChunks: event.data.forceCaveMouthRadiusChunks,
+    terrainMeshQuality: event.data.terrainMeshQuality,
   });
   const serializeStart = performance.now();
   const dehydrated = dehydrateChunk(result.chunk);

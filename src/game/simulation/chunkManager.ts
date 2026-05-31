@@ -1,7 +1,7 @@
 import { Vector3 } from 'three';
 import { GAME_CONFIG } from '../config';
 import { detectCaveChunk } from '../content/caveSystem';
-import type { AABB, ChunkBuildTimings, ChunkCoord, ChunkData, DebugTimingSnapshot, Face, ChunkSyncResult } from '../types';
+import type { AABB, ChunkBuildTimings, ChunkCoord, ChunkData, DebugTimingSnapshot, Face, ChunkSyncResult, TerrainMeshQuality } from '../types';
 import { chunkKey, intersectsAabb, worldToChunkCoord } from '../utils/chunk';
 import { shortestWrappedDelta, wrappedChunkDistance } from '../utils/worldTopology';
 import {
@@ -33,6 +33,8 @@ export class ChunkManager {
   readonly activeChunks = new Map<string, ChunkData>();
   private readonly workers: Worker[];
   private readonly seed: number;
+  private readonly deviceProfile: ChunkWorkerDeviceProfile;
+  private readonly mobileMeshBudget: boolean;
   private readonly pendingKeys = new Set<string>();
   private readonly wantedKeys = new Set<string>();
   private readonly readyQueue: ChunkData[] = [];
@@ -49,6 +51,8 @@ export class ChunkManager {
 
   constructor(seed: number, workerCount = resolveChunkBuildWorkerCount()) {
     this.seed = seed;
+    this.deviceProfile = detectChunkWorkerDeviceProfile();
+    this.mobileMeshBudget = isMobileChunkProfile(this.deviceProfile);
     const resolvedWorkerCount = Math.max(1, Math.floor(workerCount));
     this.debugTimings.workerCount = resolvedWorkerCount;
     this.workers = Array.from({ length: resolvedWorkerCount }, () => {
@@ -84,6 +88,7 @@ export class ChunkManager {
           type: 'generate',
           seed: this.seed,
           coord,
+          terrainMeshQuality: this.resolveTerrainMeshQuality(coord, currentCoord, options.viewFrustum),
           forceCaveEntranceFace: forcedEntry?.entranceFace,
           forceCaveClusterCenter: forcedEntry?.clusterCenter,
           forceCaveMouthRadiusChunks: forcedEntry?.mouthRadiusChunks,
@@ -178,6 +183,27 @@ export class ChunkManager {
     }
   }
 
+
+  private resolveTerrainMeshQuality(coord: ChunkCoord, currentCoord: ChunkCoord, viewFrustum?: ViewFrustumSnapshot): TerrainMeshQuality {
+    const dist = wrappedChunkDistance(currentCoord, coord);
+    const backlog = this.pendingKeys.size + this.readyQueue.length;
+    const meshHot = this.debugTimings.workerStaticMeshMs > (this.mobileMeshBudget ? 55 : 140);
+    if (this.mobileMeshBudget) {
+      if (backlog > 5 || meshHot) {
+        return dist <= 1 ? 'surface-medium' : 'greedy';
+      }
+      if (dist === 0) return 'surface-medium';
+      if (dist === 1) return 'surface-medium';
+      return 'greedy';
+    }
+    if (backlog > 10 || meshHot) {
+      return dist <= 1 ? 'surface-medium' : 'greedy';
+    }
+    if (dist <= 1) return 'surface-high';
+    if (dist === 2 && viewFrustum) return 'surface-medium';
+    return 'surface-coarse';
+  }
+
   private handleWorkerMessage = (event: MessageEvent<ChunkWorkerResponse>): void => {
     if (event.data.type !== 'ready') {
       return;
@@ -208,11 +234,16 @@ interface ChunkWorkerDeviceProfile {
 export function resolveChunkBuildWorkerCount(profile: ChunkWorkerDeviceProfile = detectChunkWorkerDeviceProfile()): number {
   const configuredMax = Math.max(1, Math.floor(profile.configuredMax ?? GAME_CONFIG.world.chunkBuildWorkers));
   const logicalCpu = Math.max(1, Math.floor(profile.hardwareConcurrency ?? 4));
-  const mobile = (profile.maxTouchPoints ?? 0) > 0 || profile.coarsePointer === true || (profile.viewportWidth ?? 1024) < 820;
+  const mobile = isMobileChunkProfile(profile);
   if (mobile) {
     return Math.max(1, Math.min(2, configuredMax, logicalCpu));
   }
   return Math.max(1, Math.min(4, configuredMax, Math.max(1, logicalCpu - 2)));
+}
+
+
+function isMobileChunkProfile(profile: ChunkWorkerDeviceProfile): boolean {
+  return (profile.maxTouchPoints ?? 0) > 0 || profile.coarsePointer === true || (profile.viewportWidth ?? 1024) < 820;
 }
 
 function detectChunkWorkerDeviceProfile(): ChunkWorkerDeviceProfile {

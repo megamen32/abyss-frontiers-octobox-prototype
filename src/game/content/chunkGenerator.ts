@@ -1,4 +1,4 @@
-import type { ChunkBuildTimings, ChunkCoord, ChunkData, TerrainChunkStyle } from '../types';
+import type { ChunkBuildTimings, ChunkCoord, ChunkData, TerrainChunkStyle, TerrainMeshQuality } from '../types';
 import { chunkBounds, chunkKey } from '../utils/chunk';
 import { chunkSeed, faceSeed } from '../utils/hash';
 import type { Face } from '../types';
@@ -28,6 +28,7 @@ export class ChunkGenerator {
       forceCaveEntranceFace?: Face;
       forceCaveClusterCenter?: ChunkCoord;
       forceCaveMouthRadiusChunks?: number;
+      terrainMeshQuality?: TerrainMeshQuality;
     } = {},
   ): { chunk: ChunkData; timings: ChunkBuildTimings } {
     const totalStart = performance.now();
@@ -126,6 +127,7 @@ export class ChunkGenerator {
       }
     }
     const terrainStyle = terrainStyleForChunk(coord, seed, bounds);
+    const terrainMeshQuality = options.terrainMeshQuality ?? 'surface-high';
     const staticMeshStart = performance.now();
     const staticMeshBoxes = obstacles
       .filter((obstacle) => obstacle.type === 'box' && obstacle.motion === 'static')
@@ -133,13 +135,9 @@ export class ChunkGenerator {
         min: [obstacle.bounds.min.x, obstacle.bounds.min.y, obstacle.bounds.min.z] as [number, number, number],
         max: [obstacle.bounds.max.x, obstacle.bounds.max.y, obstacle.bounds.max.z] as [number, number, number],
       }));
-    const useSurfaceNet = terrainStyle !== 'megacube';
+    const useSurfaceNet = terrainStyle !== 'megacube' && terrainMeshQuality !== 'greedy';
     const surfaceMeshData = useSurfaceNet
-      ? buildSurfaceNetStaticMesh(staticMeshBoxes, [bounds.min.x, bounds.min.y, bounds.min.z], {
-        step: GAME_CONFIG.world.meshStepNear,
-        rounding: terrainStyle === 'rounded_cluster' ? 3.4 : terrainStyle === 'mixed' ? 2.8 : 2.4,
-        noise: terrainStyle === 'rounded_cluster' ? 1.35 : terrainStyle === 'mixed' ? 0.95 : 0.75,
-      })
+      ? buildSurfaceNetStaticMesh(staticMeshBoxes, [bounds.min.x, bounds.min.y, bounds.min.z], surfaceNetOptionsFor(terrainStyle, terrainMeshQuality))
       : undefined;
     const staticMeshData = surfaceMeshData && surfaceMeshData.indices.length > 0
       ? surfaceMeshData
@@ -205,6 +203,27 @@ export class ChunkGenerator {
   }
 }
 
+
+
+function surfaceNetOptionsFor(style: TerrainChunkStyle, quality: TerrainMeshQuality): { step: number; rounding: number; noise: number } {
+  const baseRounding = style === 'rounded_cluster' ? 3.4 : style === 'mixed' ? 2.8 : 2.4;
+  const baseNoise = style === 'rounded_cluster' ? 1.35 : style === 'mixed' ? 0.95 : 0.75;
+  if (quality === 'surface-high') {
+    return { step: GAME_CONFIG.world.meshStepNear, rounding: baseRounding, noise: baseNoise };
+  }
+  if (quality === 'surface-medium') {
+    return {
+      step: GAME_CONFIG.world.meshStepMedium,
+      rounding: Math.max(baseRounding * 1.2, GAME_CONFIG.world.meshStepMedium * 0.22),
+      noise: baseNoise * 0.72,
+    };
+  }
+  return {
+    step: Math.max(GAME_CONFIG.world.meshStepMedium, Math.round((GAME_CONFIG.world.meshStepMedium + GAME_CONFIG.world.meshStepFar) * 0.5)),
+    rounding: Math.max(baseRounding * 1.55, GAME_CONFIG.world.meshStepMedium * 0.32),
+    noise: baseNoise * 0.45,
+  };
+}
 
 function terrainStyleForChunk(coord: ChunkCoord, seed: number, bounds: ChunkData['bounds']): TerrainChunkStyle {
   if (GAME_CONFIG.world.generationProfile !== ('tunnel_field' as string)) {

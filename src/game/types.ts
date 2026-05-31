@@ -131,6 +131,7 @@ export interface Mine {
 }
 
 export type TerrainChunkStyle = 'megacube' | 'mixed' | 'rounded_cluster' | 'sparse_boulders';
+export type TerrainMeshQuality = 'surface-high' | 'surface-medium' | 'surface-coarse' | 'greedy';
 
 export interface StaticChunkMeshData {
   positions: Float32Array;
