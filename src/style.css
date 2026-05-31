@@ -61,35 +61,45 @@ body {
 }
 
 
-.coord-readout {
+.hud-bl {
+  position: absolute;
+  left: 0.8em;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 7.4em);
   pointer-events: none;
+  z-index: 5;
+}
+
+.coord-readout {
   display: grid;
-  grid-template-columns: repeat(3, 8.8em);
-  gap: 0.35em;
+  grid-template-columns: 1fr;
+  gap: 0.22em;
   width: max-content;
-  max-width: calc(100vw - 2em);
+  max-width: calc(100vw - 1.6em);
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 0.72em;
-  letter-spacing: 0.04em;
-  color: rgba(214, 246, 255, 0.82);
+  font-size: 0.66em;
+  letter-spacing: 0.035em;
+  color: rgba(214, 246, 255, 0.78);
   text-shadow: 0 0 0.55em rgba(58, 222, 255, 0.35);
 }
 
 .coord-axis {
-  display: inline-block;
-  width: 8.8em;
+  display: block;
+  width: 34.5em;
+  max-width: calc(100vw - 1.6em);
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
-  background: rgba(3, 13, 23, 0.42);
-  border: 1px solid rgba(123, 226, 255, 0.16);
-  border-radius: 0.55em;
-  padding: 0.28em 0.42em;
+  background: rgba(1, 8, 16, 0.5);
+  border: 1px solid rgba(123, 226, 255, 0.14);
+  border-radius: 0.45em;
+  padding: 0.24em 0.38em;
   box-sizing: border-box;
+  overflow: hidden;
+  text-overflow: clip;
 }
 
-.coord-axis.x { color: rgba(255, 160, 150, 0.9); }
-.coord-axis.y { color: rgba(160, 255, 190, 0.9); }
-.coord-axis.z { color: rgba(150, 206, 255, 0.9); }
+.coord-axis.x { color: rgba(255, 190, 170, 0.88); }
+.coord-axis.y { color: rgba(170, 255, 205, 0.88); }
+.coord-axis.z { color: rgba(160, 218, 255, 0.88); }
 
 .player-card {
   pointer-events: auto;
@@ -613,8 +623,9 @@ body {
 
 @media (max-width: 480px) {
   .hud-tl { max-width: calc(100vw - 1.5em); top: 0.6em; left: 0.6em; }
-  .coord-readout { grid-template-columns: 1fr; gap: 0.18em; font-size: 0.68em; }
-  .coord-axis { width: 8.8em; }
+  .hud-bl { left: 0.55em; bottom: calc(env(safe-area-inset-bottom, 0px) + 7.1em); }
+  .coord-readout { gap: 0.16em; font-size: 0.54em; }
+  .coord-axis { width: 34.5em; max-width: calc(100vw - 1.1em); }
   .gauges { gap: 0.7em; }
   .gauge-value { font-size: 0.72em; }
   .mini-gauge { width: 4.6em; }

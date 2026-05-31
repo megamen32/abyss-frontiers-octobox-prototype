@@ -1,5 +1,4 @@
 import {
-  AdditiveBlending,
   BackSide,
   Box3,
   Box3Helper,
@@ -14,7 +13,6 @@ import {
   Mesh,
   MeshStandardMaterial,
   PerspectiveCamera,
-  PlaneGeometry,
   Scene,
   ShaderMaterial,
   SphereGeometry,
@@ -111,7 +109,6 @@ export class RenderApp {
   );
   private readonly sceneFog = new Fog(new Color(GAME_CONFIG.visuals.fogColor), 0, fogVisibilityDistance());
   private readonly ambientLight = new AmbientLight(new Color('#8fb8d2'), GAME_CONFIG.visuals.surfaceAmbientIntensity);
-  private readonly fogPlane = this.createFogPlane();
   private readonly skySphere = this.createSkySphere();
   private debugEnabled: boolean = GAME_CONFIG.visuals.debugEnabled;
   private chunkDebugEnabled: boolean = GAME_CONFIG.visuals.debugEnabled;
@@ -139,7 +136,6 @@ export class RenderApp {
     this.scene.fog = this.sceneFog;
     this.scene.add(this.world);
     this.scene.add(this.skySphere);
-    this.world.add(this.fogPlane);
     this.setupLights();
     this.setupPlayerMesh();
     this.world.add(this.visibleRadiusHelper, this.interactiveRadiusHelper, this.simulationRadiusHelper);
@@ -511,6 +507,12 @@ export class RenderApp {
         y: relativePosition.y,
         z: relativePosition.z,
       },
+      absolutePosition: {
+        x: frame.player.position.x,
+        y: frame.player.position.y,
+        z: frame.player.position.z,
+      },
+      worldSize: WORLD_SIZE,
       speed: frame.player.speed,
       stallAmount: frame.player.stallAmount,
       driftAngleDeg: MathUtils.radToDeg(angleBetweenVectors(travelDirection(frame.player), frame.player.thrustForward)),
@@ -999,57 +1001,6 @@ export class RenderApp {
     }
   }
 
-  private setupLights(): void {
-    this.scene.add(this.ambientLight);
-    const keyLight = new DirectionalLight(new Color('#ffd7a6'), 1.95);
-    keyLight.position.set(14, 18, 10);
-    this.scene.add(keyLight);
-    const rimLight = new DirectionalLight(new Color('#5dbef4'), 1.05);
-    rimLight.position.set(-12, 8, -16);
-    this.scene.add(rimLight);
-  }
-
-  private createFogPlane(): Mesh {
-    const geo = new PlaneGeometry(8000, 8000);
-    geo.rotateX(-Math.PI / 2);
-    const mat = new ShaderMaterial({
-      uniforms: {
-        colorCenter: { value: new Color(GAME_CONFIG.visuals.fogPlaneColor) },
-        colorEdge: { value: new Color(GAME_CONFIG.visuals.fogColor) },
-        opacity: { value: GAME_CONFIG.visuals.fogPlaneOpacity },
-      },
-      vertexShader: `
-        varying vec2 vUv;
-        void main() {
-          vUv = uv;
-          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-        }
-      `,
-      fragmentShader: `
-        uniform vec3 colorCenter;
-        uniform vec3 colorEdge;
-        uniform float opacity;
-        varying vec2 vUv;
-        void main() {
-          vec2 centered = vUv * 2.0 - 1.0;
-          float radial = clamp(length(centered), 0.0, 1.0);
-          float glow = 1.0 - smoothstep(0.18, 1.0, radial);
-          float alpha = glow * opacity;
-          vec3 color = mix(colorEdge, colorCenter, glow);
-          gl_FragColor = vec4(color, alpha);
-        }
-      `,
-      transparent: true,
-      depthWrite: false,
-      blending: AdditiveBlending,
-    });
-    const mesh = new Mesh(geo, mat);
-    mesh.position.y = GAME_CONFIG.world.spawn.y + 5;
-    mesh.renderOrder = 1;
-    return mesh;
-  }
-
-
   private renderSceneWithWorldSeams(): void {
     const offsets = this.worldSeamOffsets(this.camera.position);
     const originalWorldPosition = this.world.position.clone();
@@ -1125,13 +1076,16 @@ export class RenderApp {
     const skyMat = this.skySphere.material as ShaderMaterial;
     (skyMat.uniforms.colorTop.value as Color).copy(skyTopColor);
     (skyMat.uniforms.colorBottom.value as Color).copy(fogColor);
+  }
 
-    const fogPlaneMat = this.fogPlane.material as ShaderMaterial;
-    (fogPlaneMat.uniforms.colorCenter.value as Color).copy(
-      new Color(GAME_CONFIG.visuals.fogPlaneColor).lerp(fogColor, d * 0.75),
-    );
-    (fogPlaneMat.uniforms.colorEdge.value as Color).copy(fogColor);
-    fogPlaneMat.uniforms.opacity.value = GAME_CONFIG.visuals.fogPlaneOpacity * (1 - d * 0.55);
+  private setupLights(): void {
+    this.scene.add(this.ambientLight);
+    const keyLight = new DirectionalLight(new Color('#ffd7a6'), 1.95);
+    keyLight.position.set(14, 18, 10);
+    this.scene.add(keyLight);
+    const rimLight = new DirectionalLight(new Color('#5dbef4'), 1.05);
+    rimLight.position.set(-12, 8, -16);
+    this.scene.add(rimLight);
   }
 
   private createSkySphere(): Mesh {

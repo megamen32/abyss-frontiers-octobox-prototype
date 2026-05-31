@@ -13,6 +13,8 @@ interface HudSnapshot {
   distance: number;
   depth: number;
   position: { x: number; y: number; z: number };
+  absolutePosition: { x: number; y: number; z: number };
+  worldSize: number;
   speed: number;
   stallAmount: number;
   driftAngleDeg: number;
@@ -154,6 +156,10 @@ export class Hud {
     this.coordZ.className = 'coord-axis z';
     coordReadout.append(this.coordX, this.coordY, this.coordZ);
 
+    const bottomLeft = document.createElement('div');
+    bottomLeft.className = 'hud-bl';
+    bottomLeft.append(coordReadout);
+
     this.debugPanel.className = 'debug-panel';
     this.debugContent.className = 'debug-line';
     this.debugTimings.className = 'debug-line';
@@ -172,7 +178,7 @@ export class Hud {
     this.keyHints.className = 'key-hints';
     this.keyHints.textContent = 'Z debug  U this panel  C chunks  F fog  R restart  +/- accel  [/] drag  ;/\' turn  Esc pause  B autopilot';
 
-    topLeft.append(playerCard, coordReadout, this.debugPanel, this.keyHints);
+    topLeft.append(playerCard, this.debugPanel, this.keyHints);
 
     const bottomRight = document.createElement('div');
     bottomRight.className = 'hud-br';
@@ -261,7 +267,7 @@ export class Hud {
     this.verticalDownBtn.className = 'vertical-btn down';
     this.verticalDownBtn.textContent = '▼';
 
-    this.root.append(topLeft, bottomRight, this.deathOverlay, this.pauseOverlay, this.joystickEl, this.verticalUpBtn, this.verticalDownBtn);
+    this.root.append(topLeft, bottomLeft, bottomRight, this.deathOverlay, this.pauseOverlay, this.joystickEl, this.verticalUpBtn, this.verticalDownBtn);
     parent.append(this.root);
 
     this.debugMenuToggle = this.requirePauseToggle('.debug-toggle');
@@ -444,9 +450,10 @@ export class Hud {
     this.autopilotMenuToggle.checked = s.autopilot;
     this.depthValue.textContent = 'DEPTH';
     this.depthBandEl.textContent = s.depthBand;
-    this.coordX.textContent = `X ${formatCoord(s.position.x)}`;
-    this.coordY.textContent = `Y ${formatCoord(s.position.y)}`;
-    this.coordZ.textContent = `Z ${formatCoord(s.position.z)}`;
+    const worldMax = Math.round(s.worldSize);
+    this.coordX.textContent = `DBG REL Δ  X ${formatSignedCoord(s.position.x)}  Y ${formatSignedCoord(s.position.y)}  Z ${formatSignedCoord(s.position.z)}`;
+    this.coordY.textContent = `DBG ABS    X ${formatAbsCoord(s.absolutePosition.x)}  Y ${formatAbsCoord(s.absolutePosition.y)}  Z ${formatAbsCoord(s.absolutePosition.z)}`;
+    this.coordZ.textContent = `WORLD 0..${worldMax}  CHUNK ${s.coord.x},${s.coord.y},${s.coord.z}`;
     this.depthGaugeFill.style.setProperty('--fill', `${(s.dangerLevel * 100).toFixed(1)}%`);
     this.depthGaugeFill.style.setProperty('--accent', s.dangerAccent);
 
@@ -537,6 +544,10 @@ export class Hud {
   }
 }
 
-function formatCoord(value: number): string {
+function formatSignedCoord(value: number): string {
   return `${value >= 0 ? '+' : '-'}${Math.abs(value).toFixed(1).padStart(7, '0')}`;
+}
+
+function formatAbsCoord(value: number): string {
+  return value.toFixed(1).padStart(8, '0');
 }
