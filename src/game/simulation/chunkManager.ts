@@ -256,6 +256,7 @@ export function prioritizedChunkCoords(
           queue.push({ coord, score: Number.POSITIVE_INFINITY });
           continue;
         }
+        const localSafetyShell = Math.max(Math.abs(x), Math.abs(y), Math.abs(z)) <= 1;
         const chunkLen = wrappedChunkDistance(currentCoord, coord);
         const direction = offset.normalize();
         const forwardness = direction.dot(normalizedForward);
@@ -273,10 +274,10 @@ export function prioritizedChunkCoords(
             max: new Vector3((coord.x + 1) * size, (coord.y + 1) * size, (coord.z + 1) * size),
           };
           const band = getChunkVisibilityBand(bounds, viewFrustum);
-          if (band === 'outside' && !corridorAabb) {
+          if (band === 'outside' && !corridorAabb && !localSafetyShell) {
             continue;
           }
-          if (band === 'outside' && corridorAabb && !intersectsAabb(bounds, corridorAabb)) {
+          if (band === 'outside' && corridorAabb && !intersectsAabb(bounds, corridorAabb) && !localSafetyShell) {
             continue;
           }
           visibleByFrustum = band === 'inside' || band === 'fringe';
@@ -287,12 +288,12 @@ export function prioritizedChunkCoords(
           }
         }
         const maxLen = forwardness > 0.3 ? radius : forwardness > -0.3 ? radius * 0.5 : 1.0;
-        if (!visibleByFrustum && chunkLen > maxLen + 0.5) {
+        if (!localSafetyShell && !visibleByFrustum && chunkLen > maxLen + 0.5) {
           continue;
         }
         queue.push({
           coord,
-          score: frustumScore + corridorBoost + forwardness * 3.2 - distancePenalty - verticalPenalty - predictedDistance * 0.6 - occlusionPenalty,
+          score: (localSafetyShell ? 7.5 : 0) + frustumScore + corridorBoost + forwardness * 3.2 - distancePenalty - verticalPenalty - predictedDistance * 0.6 - occlusionPenalty,
         });
       }
     }

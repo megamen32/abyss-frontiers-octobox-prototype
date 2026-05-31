@@ -54,16 +54,16 @@ function interaction(partial: Partial<BoidTypeInteraction> = {}): BoidTypeIntera
 
 function makeBenchmarkChunk(): ChunkData {
   const cells = [
-    makeCell('a', -120, -70, 20, 0, 70, 120),
-    makeCell('b', 0, -70, 20, 120, 70, 120),
-    makeCell('c', -120, -70, 120, 0, 70, 220),
-    makeCell('d', 0, -70, 120, 120, 70, 220),
+    makeCell('a', -48, -32, 8, 0, 32, 56),
+    makeCell('b', 0, -32, 8, 48, 32, 56),
+    makeCell('c', -48, -32, 56, 0, 32, 104),
+    makeCell('d', 0, -32, 56, 48, 32, 104),
   ]
   return {
     key: 'benchmark',
     coord: { x: 0, y: 0, z: 0 },
     seed: 1,
-    bounds: makeBounds(-120, -70, 20, 120, 70, 220),
+    bounds: makeBounds(-48, -32, 8, 48, 32, 104),
     cells,
     portals: [],
     adjacency: [
@@ -147,8 +147,8 @@ export class BoidsBenchmark {
   private readonly fpsPanel = new FpsPanel('Boids Benchmark FPS')
   private readonly renderer = new WebGLRenderer({ antialias: true })
   private readonly scene = new Scene()
-  private readonly camera = new PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.1, 2000)
-  private readonly playerPosition = new Vector3(0, 0, 80)
+  private readonly camera = new PerspectiveCamera(68, window.innerWidth / window.innerHeight, 0.1, 1000)
+  private readonly playerPosition = new Vector3(0, 0, 32)
   private readonly playerVelocity = new Vector3(0, 0, 0)
   private readonly playerForward = new Vector3(0, 0, 1)
   private readonly chunk = makeBenchmarkChunk()
@@ -173,7 +173,7 @@ export class BoidsBenchmark {
     this.renderer.setClearColor(new Color('#02070c'))
     this.viewport.append(this.renderer.domElement)
     this.scene.add(new AmbientLight(0xffffff, 1.6))
-    this.camera.position.set(0, 24, -42)
+    this.camera.position.set(0, 14, -18)
     this.camera.lookAt(this.playerPosition)
     this.overlay.append(this.fpsPanel.root, this.statsEl, this.typesEl, this.hintEl)
     this.shell.append(this.viewport, this.overlay)
