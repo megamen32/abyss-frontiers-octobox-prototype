@@ -29,6 +29,12 @@ Single-page app. No routing, no SSR. `src/main.ts` → `Game` → game loop (sim
 - On this machine, prefer the GPU/WebGPU boids path as the primary implementation.
 - Do **not** spend time building or prioritizing a CPU-first/fallback boids path unless explicitly requested.
 
+### Mobile input
+
+- Every gameplay/HUD/pause/input change must be checked against touch/mobile input, not only keyboard/mouse/gamepad.
+- Pause/menu UI must always have a visible touch-accessible resume/close action; do not rely only on Escape or pointer lock.
+- Performance changes should keep mobile budgets in mind and prefer adaptive degradation over hard stalls.
+
 ### Key directories
 
 | Path | Role |
