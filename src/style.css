@@ -60,6 +60,37 @@ body {
   pointer-events: auto;
 }
 
+
+.coord-readout {
+  pointer-events: none;
+  display: grid;
+  grid-template-columns: repeat(3, 8.8em);
+  gap: 0.35em;
+  width: max-content;
+  max-width: calc(100vw - 2em);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.72em;
+  letter-spacing: 0.04em;
+  color: rgba(214, 246, 255, 0.82);
+  text-shadow: 0 0 0.55em rgba(58, 222, 255, 0.35);
+}
+
+.coord-axis {
+  display: inline-block;
+  width: 8.8em;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  background: rgba(3, 13, 23, 0.42);
+  border: 1px solid rgba(123, 226, 255, 0.16);
+  border-radius: 0.55em;
+  padding: 0.28em 0.42em;
+  box-sizing: border-box;
+}
+
+.coord-axis.x { color: rgba(255, 160, 150, 0.9); }
+.coord-axis.y { color: rgba(160, 255, 190, 0.9); }
+.coord-axis.z { color: rgba(150, 206, 255, 0.9); }
+
 .player-card {
   pointer-events: auto;
   backdrop-filter: blur(12px);
@@ -582,6 +613,8 @@ body {
 
 @media (max-width: 480px) {
   .hud-tl { max-width: calc(100vw - 1.5em); top: 0.6em; left: 0.6em; }
+  .coord-readout { grid-template-columns: 1fr; gap: 0.18em; font-size: 0.68em; }
+  .coord-axis { width: 8.8em; }
   .gauges { gap: 0.7em; }
   .gauge-value { font-size: 0.72em; }
   .mini-gauge { width: 4.6em; }

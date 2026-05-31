@@ -492,6 +492,11 @@ export class RenderApp {
       coord: frame.chunkCoord,
       distance: frame.distance,
       depth: frame.depth,
+      position: {
+        x: frame.player.position.x,
+        y: frame.player.position.y,
+        z: frame.player.position.z,
+      },
       speed: frame.player.speed,
       stallAmount: frame.player.stallAmount,
       driftAngleDeg: MathUtils.radToDeg(angleBetweenVectors(travelDirection(frame.player), frame.player.thrustForward)),

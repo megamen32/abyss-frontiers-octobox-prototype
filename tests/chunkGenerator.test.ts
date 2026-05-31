@@ -14,7 +14,7 @@ import { applyRuntimeTuning, getRuntimeFlightTuning, resetRuntimeFlightTuning } 
 import { SpawnBudgetController } from '../src/game/simulation/spawnBudget';
 import type { InputState, LeafCell, Obstacle } from '../src/game/types';
 import { applyKeyboardSteering } from '../src/game/simulation/steering';
-import { bandForDangerLevel, worldDangerLevel } from '../src/game/utils/depth';
+import { bandForDangerLevel, depthBelowSurface, worldDangerLevel } from '../src/game/utils/depth';
 import { chunkGenerationRadius, fogChunkRenderRadius, fogVisibilityDistance, isChunkInsideViewFrustum } from '../src/game/utils/visibility';
 import { chunkKey, chunkBounds } from '../src/game/utils/chunk';
 import { WORLD_SIZE, wrapChunkCoord, wrapPosition, shortestWrappedDelta, wrappedChunkDistance } from '../src/game/utils/worldTopology';
@@ -292,6 +292,9 @@ describe('ChunkGenerator', () => {
     const deep = generator.generate({ x: 0, y: -10, z: 0 });
 
     expect(worldDangerLevel(GAME_CONFIG.world.spawn.y)).toBe(0);
+    expect(depthBelowSurface(0)).toBe(0);
+    expect(depthBelowSurface(-1)).toBe(1);
+    expect(worldDangerLevel(-1)).toBeCloseTo(1 / GAME_CONFIG.world.depthDifficultyRamp);
     expect(aboveSpawn.cells.some((cell) => cell.kind === 'free')).toBe(true);
     expect(worldDangerLevel(deep.bounds.max.y)).toBeGreaterThan(worldDangerLevel(shallow.bounds.max.y));
     expect(bandForDangerLevel(worldDangerLevel(deep.bounds.max.y)).label).toBe('PRESSURE TRENCH');
@@ -462,7 +465,7 @@ describe('ChunkGenerator', () => {
 
   it('does not place mines inside obstacle terrain cells', () => {
     const generator = new ChunkGenerator(133742);
-    let chunk = generator.generate({ x: 0, y: -8, z: 0 });
+    let chunk = generator.generate({ x: 0, y: -9, z: 0 });
     if (chunk.mines.length === 0) {
       for (let x = -1; x <= 1 && chunk.mines.length === 0; x += 1) {
         for (let y = -9; y <= -7 && chunk.mines.length === 0; y += 1) {
@@ -481,7 +484,7 @@ describe('ChunkGenerator', () => {
 
   it('transitions deep mines through the active homing states', () => {
     const generator = new ChunkGenerator(133742);
-    let chunk = generator.generate({ x: 0, y: -8, z: 0 });
+    let chunk = generator.generate({ x: 0, y: -9, z: 0 });
 
     if (chunk.mines.length === 0) {
       for (let x = -1; x <= 1 && chunk.mines.length === 0; x += 1) {
