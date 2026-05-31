@@ -10,7 +10,6 @@ import {
   Mesh,
   MeshStandardMaterial,
   Object3D,
-  OctahedronGeometry,
   Quaternion,
   ShaderMaterial,
   Vector3,

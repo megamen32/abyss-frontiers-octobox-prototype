@@ -225,12 +225,21 @@ export class Hud {
         </label>
       </div>
     `;
+    const closePause = (event: Event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      this.onPause?.();
+    };
     this.pauseOverlay.addEventListener('click', (event) => {
       if (event.target === this.pauseOverlay) {
-        this.onPause?.();
+        closePause(event);
       }
     });
-    this.pauseOverlay.querySelector('.pause-resume-btn')?.addEventListener('click', () => this.onPause?.());
+    const resumeButton = this.pauseOverlay.querySelector('.pause-resume-btn');
+    resumeButton?.addEventListener('click', closePause);
+    resumeButton?.addEventListener('pointerup', closePause);
+    resumeButton?.addEventListener('touchend', closePause, { passive: false });
+    this.pauseOverlay.querySelector('.pause-card')?.addEventListener('pointerup', (event) => event.stopPropagation());
 
     this.joystickEl.className = 'joystick-base';
     this.joystickThumb.className = 'joystick-thumb';
