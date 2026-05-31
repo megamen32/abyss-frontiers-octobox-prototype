@@ -34,22 +34,50 @@ if (params.get('benchmark') === '1') {
     loader.finish();
   };
   window.addEventListener('abyss:startup-ready', finish, { once: true });
-  window.setTimeout(() => {
-    if (!finished) {
-      loader.setStatus('warming up boids');
-    }
-  }, 700);
-  window.setTimeout(finish, 2400);
+  watchStartupReadiness(root, loader, finish);
   game.start();
 }
 
+function watchStartupReadiness(parent: HTMLElement, loader: StartupLoader, finish: () => void): void {
+  const startedAt = performance.now();
+  let framesWithCanvas = 0;
+  let framesWithHud = 0;
+  const poll = () => {
+    if (!parent.isConnected) return;
+    const elapsed = performance.now() - startedAt;
+    const canvas = parent.querySelector('canvas');
+    if (canvas instanceof HTMLCanvasElement && canvas.width > 0 && canvas.height > 0) {
+      framesWithCanvas += 1;
+    }
+    const depth = parent.querySelector('.depth-val');
+    const hp = parent.querySelector('.hp-val');
+    if (depth?.textContent && hp?.textContent) {
+      framesWithHud += 1;
+    }
+    if (framesWithCanvas >= 3 && framesWithHud >= 2 && elapsed >= 700) {
+      finish();
+      return;
+    }
+    if (elapsed > 900 && framesWithCanvas > 0) {
+      loader.setStatus('warming up boids');
+    } else if (elapsed > 350) {
+      loader.setStatus('building octree terrain');
+    }
+    if (elapsed >= 2600) {
+      finish();
+      return;
+    }
+    requestAnimationFrame(poll);
+  };
+  requestAnimationFrame(poll);
+}
+
 function installMobilePauseResume(parent: HTMLElement, resume: () => void): void {
-  let button: HTMLButtonElement | null = null;
   const ensureButton = () => {
     const card = parent.querySelector('.pause-card');
     if (!(card instanceof HTMLElement)) return;
     if (card.querySelector('.pause-resume-btn')) return;
-    button = document.createElement('button');
+    const button = document.createElement('button');
     button.className = 'pause-resume-btn';
     button.type = 'button';
     button.textContent = 'Resume';
