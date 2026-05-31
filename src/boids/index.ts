@@ -9,6 +9,7 @@ export {
   DRONE_TYPE,
   PLANKTON_TYPE,
   MINE_TYPE,
+  SHARK_TYPE,
 } from './BoidsConfig'
 export type {
   BoidsConfig,

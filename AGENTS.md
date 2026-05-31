@@ -84,6 +84,7 @@ Cave chunks are detected by checking **negative faces** (nx/ny/nz) — if the fa
 - No comments unless asked
 - Compact code, no unnecessary whitespace
 - `for` loops (not `.forEach`) for hot paths
+- Any menu or modal input added for desktop must have a mobile/touch equivalent, including a way to close it.
 - `const` everywhere unless mutation is needed
 - Vector3 from Three.js for all 3D math (mutate with `.set()` / `.copy()`, avoid unnecessary `.clone()`)
 - Config is a single `as const` object — no environment variables, no runtime overrides beyond keyboard tuning

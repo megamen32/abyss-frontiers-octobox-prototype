@@ -250,11 +250,11 @@ export const GAME_CONFIG = {
     // player a visual warning to dodge.
     telegraphDuration: 1.3,
     // Physical radius of the mine (units). Minimum size — small mines in tight cells.
-    radius: 1.2,
+    radius: 0.8,
     // Maximum physical radius a mine can reach when placed in a very large cell.
-    radiusMax: 5.0,
+    radiusMax: 2.2,
     // Mine radius = clamp(cellMinEdge * radiusCellFraction, radius, radiusMax).
-    radiusCellFraction: 0.14,
+    radiusCellFraction: 0.06,
     // HP damage dealt when the mine hits the ship.
     damage: 34,
     // Depth (units below surface) at which mines switch from passive idle to rocket homing.
@@ -269,6 +269,11 @@ export const GAME_CONFIG = {
     // launched burst begins. At this point the mine inherits its rocket velocity and
     // adds an aimed burst toward the player.
     rocketToLaunchedDistance: 128,
+  },
+
+  sharks: {
+    biteRadius: 3.1,
+    biteDamage: 18,
   },
 
   cave: {

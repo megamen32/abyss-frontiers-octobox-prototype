@@ -54,16 +54,16 @@ function interaction(partial: Partial<BoidTypeInteraction> = {}): BoidTypeIntera
 
 function makeBenchmarkChunk(): ChunkData {
   const cells = [
-    makeCell('a', -180, -120, -180, 0, 120, 0),
-    makeCell('b', 0, -120, -180, 180, 120, 0),
-    makeCell('c', -180, -120, 0, 0, 120, 180),
-    makeCell('d', 0, -120, 0, 180, 120, 180),
+    makeCell('a', -120, -70, 20, 0, 70, 120),
+    makeCell('b', 0, -70, 20, 120, 70, 120),
+    makeCell('c', -120, -70, 120, 0, 70, 220),
+    makeCell('d', 0, -70, 120, 120, 70, 220),
   ]
   return {
     key: 'benchmark',
     coord: { x: 0, y: 0, z: 0 },
     seed: 1,
-    bounds: makeBounds(-180, -120, -180, 180, 120, 180),
+    bounds: makeBounds(-120, -70, 20, 120, 70, 220),
     cells,
     portals: [],
     adjacency: [
@@ -148,7 +148,7 @@ export class BoidsBenchmark {
   private readonly renderer = new WebGLRenderer({ antialias: true })
   private readonly scene = new Scene()
   private readonly camera = new PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.1, 2000)
-  private readonly playerPosition = new Vector3(0, 0, 0)
+  private readonly playerPosition = new Vector3(0, 0, 80)
   private readonly playerVelocity = new Vector3(0, 0, 0)
   private readonly playerForward = new Vector3(0, 0, 1)
   private readonly chunk = makeBenchmarkChunk()
@@ -173,8 +173,8 @@ export class BoidsBenchmark {
     this.renderer.setClearColor(new Color('#02070c'))
     this.viewport.append(this.renderer.domElement)
     this.scene.add(new AmbientLight(0xffffff, 1.6))
-    this.camera.position.set(0, 70, 290)
-    this.camera.lookAt(0, 0, 0)
+    this.camera.position.set(0, 24, -42)
+    this.camera.lookAt(this.playerPosition)
     this.overlay.append(this.fpsPanel.root, this.statsEl, this.typesEl, this.hintEl)
     this.shell.append(this.viewport, this.overlay)
     parent.append(this.shell)

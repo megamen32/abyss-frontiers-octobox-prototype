@@ -66,6 +66,7 @@ export class BoidsSystem {
   }
   private gpuBoidsUploaded = false
   private cellDataDirty = true
+  private gpuReadback: Float32Array | null = null
 
   constructor(params?: Partial<BoidsConfig>) {
     this.config = { ...DEFAULT_BOIDS_CONFIG, ...params }
@@ -100,6 +101,10 @@ export class BoidsSystem {
 
   get debug(): BoidsDebugStats {
     return { ...this.debugStats }
+  }
+
+  get maxBoids(): number {
+    return this.config.maxBoids
   }
 
   get octoBoxAdapter(): BoidsOctoBoxAdapter {
@@ -244,6 +249,7 @@ export class BoidsSystem {
 
     readbackPositions(res, activeBoids).then(data => {
       if (!data) return
+      this.gpuReadback = data
       const renderStart = performance.now()
       const visible = this.renderer.updateFromGPUBuffer(data, activeBoids, this.time)
       this.debugStats.renderMs = performance.now() - renderStart
@@ -371,6 +377,24 @@ export class BoidsSystem {
 
   removeManagedBoid(id: string): void {
     this.cpuSim.removeKinematicBoid(id)
+  }
+
+  forEachBoidByType(typeId: number, visit: (x: number, y: number, z: number, flags: number) => void): void {
+    if (this.useGPU && this.gpuReadback) {
+      const count = this.gpuReadback.length / 16
+      for (let i = 0; i < count; i += 1) {
+        const offset = i * 16
+        if (this.gpuReadback[offset + 12] !== typeId) continue
+        visit(this.gpuReadback[offset], this.gpuReadback[offset + 1], this.gpuReadback[offset + 2], this.gpuReadback[offset + 10])
+      }
+      return
+    }
+    const boids = this.cpuSim.getBoids()
+    for (let i = 0; i < boids.length; i += 1) {
+      const boid = boids[i]
+      if (boid.typeId !== typeId) continue
+      visit(boid.position[0], boid.position[1], boid.position[2], boid.flags)
+    }
   }
 
   getDebugHTML(): string {

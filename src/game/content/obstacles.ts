@@ -53,15 +53,37 @@ export function placeObstacles(cells: LeafCell[], portals: Portal[], rng: Seeded
       continue;
     }
 
+    const radius = MathUtils.clamp(
+      minSize * 0.36,
+      GAME_CONFIG.ship.radius * 1.5,
+      Math.max(GAME_CONFIG.ship.radius * 1.5, Math.min(Math.max(size.x, size.y, size.z) * 0.32, 7.5)),
+    );
+    const offsetLimit = Math.max(0, minSize * 0.5 - radius - GAME_CONFIG.ship.radius);
+    const position = aabbCenter(cell.bounds).add(new Vector3(
+      rng.range(-offsetLimit, offsetLimit),
+      rng.range(-offsetLimit, offsetLimit),
+      rng.range(-offsetLimit, offsetLimit),
+    ));
+    const rounded = rng.next() > 0.14;
+    const boxSize = rounded ? undefined : new Vector3(
+      radius * rng.range(1.1, 1.7),
+      radius * rng.range(1.1, 1.7),
+      radius * rng.range(1.1, 1.7),
+    );
+    const halfBox = boxSize?.clone().multiplyScalar(0.5);
     obstacles.push({
       id: `${cell.id}:obs`,
-      type: 'box',
+      type: rounded ? 'sphere' : 'box',
       motion: 'static',
-      bounds: cell.bounds,
-      position: aabbCenter(cell.bounds),
-      basePosition: aabbCenter(cell.bounds),
-      size,
-      damage: minSize > 8 ? GAME_CONFIG.collision.largeObstacleDamage : GAME_CONFIG.collision.obstacleDamage,
+      bounds: {
+        min: halfBox ? position.clone().sub(halfBox) : position.clone().addScalar(-radius),
+        max: halfBox ? position.clone().add(halfBox) : position.clone().addScalar(radius),
+      },
+      position,
+      basePosition: position.clone(),
+      radius: rounded ? radius : undefined,
+      size: boxSize,
+      damage: radius > 5 ? GAME_CONFIG.collision.largeObstacleDamage : GAME_CONFIG.collision.obstacleDamage,
       cellId: cell.id,
       axis: new Vector3(0, 1, 0),
       angularSpeed: 0,

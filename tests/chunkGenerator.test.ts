@@ -15,7 +15,7 @@ import { SpawnBudgetController } from '../src/game/simulation/spawnBudget';
 import type { InputState, LeafCell, Obstacle } from '../src/game/types';
 import { applyKeyboardSteering } from '../src/game/simulation/steering';
 import { bandForDangerLevel, worldDangerLevel } from '../src/game/utils/depth';
-import { chunkGenerationRadius, fogChunkRenderRadius, fogVisibilityDistance } from '../src/game/utils/visibility';
+import { chunkGenerationRadius, fogChunkRenderRadius, fogVisibilityDistance, isChunkInsideViewFrustum } from '../src/game/utils/visibility';
 import { chunkKey, chunkBounds } from '../src/game/utils/chunk';
 import { WORLD_SIZE, wrapChunkCoord, wrapPosition, shortestWrappedDelta, wrappedChunkDistance } from '../src/game/utils/worldTopology';
 import { faceSeed } from '../src/game/utils/hash';
@@ -162,19 +162,23 @@ describe('ChunkGenerator', () => {
     expect(Number.isFinite(sample.avoidance.length())).toBe(true);
   });
 
-  it('produces varied obstacle scales across nearby chunks', () => {
+  it('uses rounded obstacle terrain instead of cell-sized boxes', () => {
     const generator = new ChunkGenerator(133742);
-    const chunk = generator.generate({ x: 0, y: 0, z: 0 });
-    expect(chunk.obstacles.every((obstacle) => obstacle.type === 'box')).toBe(true);
+    const chunk = generator.generate({ x: 0, y: -10, z: 0 });
+    expect(chunk.obstacles.length).toBeGreaterThan(0);
+    const roundedCount = chunk.obstacles.filter((obstacle) => obstacle.type === 'sphere').length;
+    expect(roundedCount / chunk.obstacles.length).toBeGreaterThan(0.65);
     for (const obstacle of chunk.obstacles) {
       const cell = chunk.cells.find((candidate) => candidate.id === obstacle.cellId);
       expect(cell).toBeDefined();
-      expect(obstacle.position.x).toBeCloseTo((cell!.bounds.min.x + cell!.bounds.max.x) * 0.5);
-      expect(obstacle.position.y).toBeCloseTo((cell!.bounds.min.y + cell!.bounds.max.y) * 0.5);
-      expect(obstacle.position.z).toBeCloseTo((cell!.bounds.min.z + cell!.bounds.max.z) * 0.5);
-      expect(obstacle.size?.x).toBeCloseTo(cell!.bounds.max.x - cell!.bounds.min.x);
-      expect(obstacle.size?.y).toBeCloseTo(cell!.bounds.max.y - cell!.bounds.min.y);
-      expect(obstacle.size?.z).toBeCloseTo(cell!.bounds.max.z - cell!.bounds.min.z);
+      if (obstacle.type === 'sphere') {
+        expect(obstacle.radius).toBeGreaterThan(0);
+        expect(obstacle.radius).toBeLessThanOrEqual(7.5);
+        expect(obstacle.bounds.min.x).toBeCloseTo(obstacle.position.x - obstacle.radius!);
+        expect(obstacle.bounds.max.x).toBeCloseTo(obstacle.position.x + obstacle.radius!);
+      } else {
+        expect(Math.max(obstacle.size!.x, obstacle.size!.y, obstacle.size!.z)).toBeLessThanOrEqual(13);
+      }
     }
   });
 
@@ -402,6 +406,24 @@ describe('ChunkGenerator', () => {
     expect(ordered[1]).toEqual({ x: 0, y: 0, z: 1 });
   });
 
+  it('includes frustum-visible vertical chunks outside the old forward cone', () => {
+    const current = { x: 0, y: 0, z: 0 };
+    const lower = { x: 0, y: -2, z: 0 };
+    const snapshot = {
+      position: new Vector3(32, 96, 32),
+      lookAt: new Vector3(32, -128, 32),
+      up: new Vector3(0, 0, 1),
+      fov: 88,
+      aspect: 1,
+      near: 0.1,
+      far: 320,
+    };
+    const lowerBounds = { min: new Vector3(0, -128, 0), max: new Vector3(64, -64, 64) };
+    expect(isChunkInsideViewFrustum(lowerBounds, snapshot)).toBe(true);
+    expect(prioritizedChunkCoords(current, 2, new Vector3(0, 0, 1))).not.toContainEqual(lower);
+    expect(prioritizedChunkCoords(current, 2, new Vector3(0, 0, 1), 0, snapshot)).toContainEqual(lower);
+  });
+
   it('keeps fog visibility and preload radius aligned', () => {
     expect(fogVisibilityDistance()).toBeGreaterThanOrEqual(GAME_CONFIG.world.chunkSize);
     expect(fogChunkRenderRadius()).toBeGreaterThanOrEqual(1);
@@ -436,6 +458,25 @@ describe('ChunkGenerator', () => {
     const second = generator.generate({ x: 0, y: 0, z: 0 });
     expect(first.mines.map((mine) => mine.id)).toEqual(second.mines.map((mine) => mine.id));
     expect(first.mines.every((mine) => mine.state === 'idle')).toBe(true);
+  });
+
+  it('does not place mines inside obstacle terrain cells', () => {
+    const generator = new ChunkGenerator(133742);
+    let chunk = generator.generate({ x: 0, y: -8, z: 0 });
+    if (chunk.mines.length === 0) {
+      for (let x = -1; x <= 1 && chunk.mines.length === 0; x += 1) {
+        for (let y = -9; y <= -7 && chunk.mines.length === 0; y += 1) {
+          for (let z = -1; z <= 1 && chunk.mines.length === 0; z += 1) {
+            chunk = generator.generate({ x, y, z });
+          }
+        }
+      }
+    }
+    expect(chunk.mines.length).toBeGreaterThan(0);
+    for (const mine of chunk.mines) {
+      const cell = chunk.cells.find((candidate) => candidate.id === mine.anchorCellId);
+      expect(cell?.kind).not.toBe('obstacle');
+    }
   });
 
   it('transitions deep mines through the active homing states', () => {

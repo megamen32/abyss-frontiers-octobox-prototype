@@ -118,6 +118,12 @@ export class ChunkGenerator {
     const obstaclesStart = performance.now();
     const obstacles = placeObstacles(cells, portals, rng);
     const obstaclesMs = performance.now() - obstaclesStart;
+    const obstacleCells = new Set(obstacles.map((obstacle) => obstacle.cellId));
+    for (const cell of cells) {
+      if (obstacleCells.has(cell.id)) {
+        cell.kind = 'obstacle';
+      }
+    }
     const staticMeshStart = performance.now();
     const staticMeshData = buildGreedyStaticMesh(
       obstacles
@@ -136,13 +142,6 @@ export class ChunkGenerator {
     const mines = placeMines(cells, portals, rng, chunkKey(wrappedCoord));
     const minesMs = performance.now() - minesStart;
     const adjacency = adjacencyAll.filter(([a, b]) => freeIds.has(a) && freeIds.has(b));
-
-    const obstacleCells = new Set(obstacles.map((obstacle) => obstacle.cellId));
-    for (const cell of cells) {
-      if (obstacleCells.has(cell.id)) {
-        cell.kind = 'obstacle';
-      }
-    }
 
     const chunk: ChunkData = {
       key: chunkKey(wrappedCoord),

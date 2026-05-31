@@ -192,7 +192,7 @@ export class Hud {
     this.pauseOverlay.innerHTML = `
       <div class="pause-card">
         <h2>Paused</h2>
-        <p>Press Escape to resume</p>
+        <button class="pause-resume-btn">Resume</button>
         <div class="pause-menu-grid">
           <label class="menu-row">
             <span>Debug</span>
@@ -225,6 +225,12 @@ export class Hud {
         </label>
       </div>
     `;
+    this.pauseOverlay.addEventListener('click', (event) => {
+      if (event.target === this.pauseOverlay) {
+        this.onPause?.();
+      }
+    });
+    this.pauseOverlay.querySelector('.pause-resume-btn')?.addEventListener('click', () => this.onPause?.());
 
     this.joystickEl.className = 'joystick-base';
     this.joystickThumb.className = 'joystick-thumb';
@@ -416,15 +422,17 @@ export class Hud {
     this.fogMenuToggle.checked = s.fogEnabled;
     this.boidsMenuToggle.checked = s.boidsDebugVisible;
     this.autopilotMenuToggle.checked = s.autopilot;
-    this.depthValue.textContent = `${Math.max(0, s.depth).toFixed(0)}m`;
+    this.depthValue.textContent = 'DEPTH';
     this.depthBandEl.textContent = s.depthBand;
     this.depthGaugeFill.style.setProperty('--fill', `${(s.dangerLevel * 100).toFixed(1)}%`);
     this.depthGaugeFill.style.setProperty('--accent', s.dangerAccent);
 
     const hpPct = Math.max(0, Math.min(100, s.hp));
-    this.hpValue.textContent = `${Math.round(s.hp)}`;
+    const hpAccent = s.hp <= 30 ? '#ff8f6a' : s.hp <= 60 ? '#ffd071' : '#8edfc8';
+    this.hpValue.textContent = 'HULL';
     this.hpGaugeFill.style.setProperty('--fill', `${hpPct}%`);
-    this.hpValue.style.color = s.hp <= 30 ? '#ff8f6a' : s.hp <= 60 ? '#ffd071' : '';
+    this.hpGaugeFill.style.setProperty('--accent', hpAccent);
+    this.hpValue.style.color = hpAccent;
 
     const stall = s.stallAmount;
     this.stallValue.textContent = stall >= 0.7 ? 'STALL' : stall >= 0.35 ? 'SLIP' : '';

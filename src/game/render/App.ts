@@ -147,8 +147,50 @@ export class RenderApp {
     this.world.add(boids.object3d);
   }
 
+  removeBoids(boids: BoidsSystem): void {
+    if (this.boids === boids) {
+      this.boids = null;
+    }
+    this.world.remove(boids.object3d);
+  }
+
   getCameraPosition(): Vector3 {
     return this.camera.position.clone();
+  }
+
+  primeCameraForPlayer(player: PlayerState): void {
+    const desiredLookDirection = this.resolveDesiredLookDirection(player);
+    const orientation = orientationFromLook(desiredLookDirection);
+    this.cameraState.yaw = orientation.yaw;
+    this.cameraState.pitch = MathUtils.clamp(orientation.pitch * 0.65, GAME_CONFIG.camera.pitchMin, GAME_CONFIG.camera.pitchMax);
+    this.prevYaw = this.cameraState.yaw;
+    this.prevPitch = this.cameraState.pitch;
+    this.playerMesh.position.copy(player.position);
+    this.playerMesh.quaternion.setFromEuler(new Euler(-orientation.pitch, orientation.yaw, 0, 'YXZ'));
+    const rearPoint = player.position.clone().addScaledVector(desiredLookDirection, -0.5);
+    const frontPoint = player.position.clone().addScaledVector(desiredLookDirection, 5);
+    this.cameraFocus.copy(rearPoint.lerp(frontPoint, 0.5));
+    const orbitPitch = Math.max(this.cameraState.pitch, 0);
+    const cameraOffset = new Vector3(0, GAME_CONFIG.camera.height, -GAME_CONFIG.camera.distance)
+      .applyAxisAngle(new Vector3(1, 0, 0), orbitPitch)
+      .applyAxisAngle(new Vector3(0, 1, 0), this.cameraState.yaw);
+    const lookAheadDist = Math.max(GAME_CONFIG.camera.lookAheadMin, player.speed * GAME_CONFIG.camera.lookAheadSeconds);
+    this.cameraLookAt.copy(player.position).addScaledVector(desiredLookDirection, lookAheadDist);
+    const desiredCameraPos = computeCameraRig({
+      cameraLookAt: { x: this.cameraLookAt.x, y: this.cameraLookAt.y, z: this.cameraLookAt.z },
+      cameraBasePosition: {
+        x: this.cameraFocus.x + cameraOffset.x,
+        y: this.cameraFocus.y + cameraOffset.y,
+        z: this.cameraFocus.z + cameraOffset.z,
+      },
+      mustSeePoints: this.buildMustSeePoints(player),
+      fovDegrees: GAME_CONFIG.camera.fov,
+      aspect: this.camera.aspect,
+      viewMargin: GAME_CONFIG.camera.viewMargin,
+    }).position;
+    this.camera.position.set(desiredCameraPos.x, desiredCameraPos.y, desiredCameraPos.z);
+    this.camera.lookAt(this.cameraLookAt);
+    this.skySphere.position.copy(this.camera.position);
   }
 
   dispose(): void {

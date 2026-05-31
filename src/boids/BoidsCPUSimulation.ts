@@ -410,6 +410,9 @@ export class BoidsCPUSimulation {
         this.applyMineBehavior(b, _force)
         this.mineUpdateMs += performance.now() - mineStart
       }
+      if (tc.name === 'shark') {
+        this.applySharkBehavior(b, _force)
+      }
 
       const fl = _force.length()
       if (fl > tc.maxForce) _force.multiplyScalar(tc.maxForce / fl)
@@ -488,6 +491,8 @@ export class BoidsCPUSimulation {
       if (b.flags === BoidFlags.DEAD) continue
       countsByType.set(b.typeId, (countsByType.get(b.typeId) ?? 0) + 1)
     }
+    const targetTotal = cfg.boidTypes.reduce((sum, type) => sum + Math.max(0, type.targetCount), 0)
+    const desiredTotal = Math.min(cfg.initialBoids, this.maxBoids)
 
     let spawned = 0
     for (let attempt = 0; attempt < count * 3 && spawned < count; attempt++) {
@@ -495,7 +500,8 @@ export class BoidsCPUSimulation {
       let bestDeficit = -Infinity
       for (const type of cfg.boidTypes) {
         const current = countsByType.get(type.typeId) ?? 0
-        const deficit = type.targetCount - current
+        const desired = targetTotal > 0 ? (type.targetCount / targetTotal) * desiredTotal : type.targetCount
+        const deficit = desired - current
         if (deficit > bestDeficit) {
           bestDeficit = deficit
           tc = type
@@ -654,6 +660,22 @@ export class BoidsCPUSimulation {
     }
   }
 
+  private applySharkBehavior(b: BoidState, force: Vector3): void {
+    const currentPos = _v.set(b.position[0], b.position[1], b.position[2])
+    const currentVel = _target.set(b.velocity[0], b.velocity[1], b.velocity[2])
+    _follow.copy(this.lastPlayerPos).addScaledVector(this.lastPlayerVel, 0.45).sub(currentPos)
+    const distance = _follow.length()
+    if (distance <= 0.001 || distance > 220) return
+    _follow.multiplyScalar(1 / distance)
+    const desiredSpeed = distance > 25 ? 34 : 24
+    _follow.multiplyScalar(desiredSpeed).sub(currentVel)
+    const steerLen = _follow.length()
+    if (steerLen > 22) {
+      _follow.multiplyScalar(22 / steerLen)
+    }
+    force.addScaledVector(_follow, distance < 80 ? 1.4 : 0.9)
+  }
+
   upsertKinematicBoid(
     id: string,
     px: number,
@@ -800,7 +822,7 @@ export class BoidsCPUSimulation {
   }
 
   private isGameplayCritical(boid: BoidState, type: BoidTypeConfig): boolean {
-    return type.name === 'mine' || boid.behavior !== BoidBehavior.NONE
+    return type.name === 'mine' || type.name === 'shark' || boid.behavior !== BoidBehavior.NONE
   }
 
   private recordLodSelection(previous: BoidSimLevel, next: BoidSimLevel, shaderLod: BoidShaderLod, updateHz: number): void {

@@ -259,17 +259,13 @@ export function prioritizedChunkCoords(
         const chunkLen = wrappedChunkDistance(currentCoord, coord);
         const direction = offset.normalize();
         const forwardness = direction.dot(normalizedForward);
-        // Asymmetric generation: full radius forward, half sideways, 1 chunk behind.
-        const maxLen = forwardness > 0.3 ? radius : forwardness > -0.3 ? radius * 0.5 : 1.0;
-        if (chunkLen > maxLen + 0.5) {
-          continue;
-        }
         const predictedDistance = offset.distanceTo(predictedChunkOffset);
         const distancePenalty = chunkLen * 0.28;
         const verticalPenalty = Math.abs(direction.y) * 0.15;
         let frustumScore = 0;
         let occlusionPenalty = 0;
         let corridorBoost = 0;
+        let visibleByFrustum = false;
         if (viewFrustum) {
           const size = GAME_CONFIG.world.chunkSize;
           const bounds = {
@@ -283,11 +279,16 @@ export function prioritizedChunkCoords(
           if (band === 'outside' && corridorAabb && !intersectsAabb(bounds, corridorAabb)) {
             continue;
           }
+          visibleByFrustum = band === 'inside' || band === 'fringe';
           frustumScore = getChunkFrustumPriority(bounds, viewFrustum) * 4.5;
           occlusionPenalty = blockers ? getChunkOcclusionPenalty(bounds, viewFrustum.position, blockers) : 0;
           if (corridorAabb && intersectsAabb(bounds, corridorAabb)) {
             corridorBoost = band === 'inside' ? 1.5 : 3.5;
           }
+        }
+        const maxLen = forwardness > 0.3 ? radius : forwardness > -0.3 ? radius * 0.5 : 1.0;
+        if (!visibleByFrustum && chunkLen > maxLen + 0.5) {
+          continue;
         }
         queue.push({
           coord,
