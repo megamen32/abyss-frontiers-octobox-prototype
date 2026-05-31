@@ -8,8 +8,7 @@ import { getRuntimeFlightTuning } from './runtimeTuning';
 
 const SOFT_TURN_ANGLE = MathUtils.degToRad(GAME_CONFIG.ship.softTurnAngleDeg);
 const STALL_ANGLE = MathUtils.degToRad(GAME_CONFIG.ship.stallAngleDeg);
-const RECOVERY_TARGET_SPEED = GAME_CONFIG.ship.maxSpeed * 0.62;
-const RECOVERY_BOOST = 18;
+const DIVE_TURN_BOOST = 42;
 const CRUISE_ACCEL_SCALE = 0.18;
 
 export function createInitialPlayerState(): PlayerState {
@@ -57,33 +56,40 @@ export function updatePlayer(player: PlayerState, dt: number): void {
 
   const speed = player.velocity.length();
   const speedRatio = MathUtils.clamp(speed / GAME_CONFIG.ship.maxSpeed, 0, 1);
-  const recoveryNeed = MathUtils.clamp((RECOVERY_TARGET_SPEED - speed) / RECOVERY_TARGET_SPEED, 0, 1);
   const recoveryFromTurn = smoothstep(MathUtils.degToRad(18), STALL_ANGLE, turnAngle);
-  const recoveryAcceleration = RECOVERY_BOOST * recoveryNeed * recoveryFromTurn;
   const cruiseAcceleration = baseAcceleration * CRUISE_ACCEL_SCALE * MathUtils.lerp(1, 0.28, speedRatio);
   const thrustEfficiency = MathUtils.lerp(1, GAME_CONFIG.ship.thrustEfficiencyAtFullStall, player.stallAmount);
+  const diveIntent = smoothstep(0.12, 0.85, -player.thrustForward.y);
+  const climbIntent = smoothstep(0.08, 0.7, player.thrustForward.y);
+  const sideSlipIntent = player.stallAmount * (1 - smoothstep(0.18, 0.82, Math.abs(player.thrustForward.y)));
+  const diveAcceleration = DIVE_TURN_BOOST * recoveryFromTurn * diveIntent * MathUtils.lerp(1, 0.25, speedRatio);
   const speedLimitDrag = speedRatio > 0.8
     ? ((speedRatio - 0.8) / 0.2) ** 2 * GAME_CONFIG.ship.speedLimitExtraDrag
     : 0;
   const totalDrag = tuning.baseDrag * 0.55
     + turnRatio * GAME_CONFIG.ship.turnDrag * 0.45
-    + player.stallAmount * GAME_CONFIG.ship.stallDrag * 0.38
+    + player.stallAmount * GAME_CONFIG.ship.stallDrag * 0.28
+    + sideSlipIntent * GAME_CONFIG.ship.stallDrag * 0.85
+    + climbIntent * GAME_CONFIG.ship.stallDrag * 0.45
     + speedLimitDrag;
 
-  player.velocity.addScaledVector(player.thrustForward, (cruiseAcceleration + recoveryAcceleration) * thrustEfficiency * dt);
+  player.velocity.addScaledVector(player.thrustForward, cruiseAcceleration * thrustEfficiency * dt);
+  player.velocity.y -= diveAcceleration * dt;
   player.velocity.multiplyScalar(Math.max(0, 1 - totalDrag * dt));
   clampLength(player.velocity, GAME_CONFIG.ship.maxSpeed);
 
   player.speed = player.velocity.length();
-  const desiredForward = player.speed > 0.0001 ? player.velocity.clone().normalize() : player.thrustForward;
+  const desiredForward = player.targetThrustForward.lengthSq() > 0.0001
+    ? player.targetThrustForward.clone().normalize()
+    : player.thrustForward.clone().normalize();
   const visualTurnRate = MathUtils.lerp(
     GAME_CONFIG.ship.visualForwardTurnRateMax,
     GAME_CONFIG.ship.visualForwardTurnRateMin,
     MathUtils.clamp(player.speed / GAME_CONFIG.ship.maxSpeed, 0, 1),
   );
   const forwardError = angleBetweenVectors(player.forward, desiredForward);
-  const recoveryTurnBoost = smoothstep(MathUtils.degToRad(18), Math.PI * 0.5, forwardError);
-  const visualBlend = 1 - Math.exp(-(visualTurnRate + recoveryTurnBoost * 18) * dt);
+  const intentTurnBoost = smoothstep(MathUtils.degToRad(3), Math.PI * 0.5, forwardError);
+  const visualBlend = 1 - Math.exp(-(visualTurnRate + intentTurnBoost * 36) * dt);
   slerpVector(player.forward, desiredForward, visualBlend);
 
   player.position.addScaledVector(player.velocity, dt);

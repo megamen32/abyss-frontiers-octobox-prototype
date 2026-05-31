@@ -385,21 +385,20 @@ describe('ChunkGenerator', () => {
     expect(tuning.turnInputSpeed).toBeCloseTo(GAME_CONFIG.camera.keyboardYawSpeed - 0.2);
   });
 
-  it('keeps the visual hull closely aligned with velocity at high speed', () => {
+  it('ship visual direction reacts to steering intent before velocity catches up', () => {
     const player = createInitialPlayerState();
-    player.velocity.set(0, 0, GAME_CONFIG.ship.maxSpeed * 0.9);
+    player.velocity.set(0, 0, GAME_CONFIG.ship.maxSpeed * 0.65);
     player.speed = player.velocity.length();
     player.forward.set(0, 0, 1);
-    player.thrustForward.set(1, 0, 0).normalize();
-    player.targetThrustForward.copy(player.thrustForward);
+    player.thrustForward.set(0, 0, 1);
+    player.targetThrustForward.set(0.45, 0, 1).normalize();
+    const velocityBefore = player.velocity.clone().normalize();
 
-    updatePlayer(player, 0.1);
-    const velocityDirection = player.velocity.clone().normalize();
-    const visualError = player.forward.angleTo(velocityDirection);
-    expect(player.velocity.x).toBeGreaterThan(0);
-    expect(player.forward.x).toBeGreaterThan(0);
-    expect(visualError).toBeLessThan(player.thrustForward.angleTo(velocityDirection));
-    expect(visualError).toBeLessThan(0.01);
+    updatePlayer(player, 0.016);
+    const velocityAfter = player.velocity.clone().normalize();
+    expect(player.forward.angleTo(player.targetThrustForward)).toBeLessThan(velocityAfter.angleTo(player.targetThrustForward));
+    expect(player.forward.x).toBeGreaterThan(0.2);
+    expect(velocityBefore.angleTo(velocityAfter)).toBeLessThan(0.05);
   });
 
   it('sharp turns at high speed trigger stall and reduce speed', () => {
@@ -414,6 +413,29 @@ describe('ChunkGenerator', () => {
     updatePlayer(player, 0.25);
     expect(player.stallAmount).toBeGreaterThan(0.7);
     expect(player.velocity.length()).toBeLessThan(speedBefore);
+  });
+
+
+
+  it('dive turns gain downward speed while climb turns bleed speed', () => {
+    const dive = createInitialPlayerState();
+    dive.velocity.set(0, 0, GAME_CONFIG.ship.maxSpeed * 0.45);
+    dive.speed = dive.velocity.length();
+    dive.thrustForward.set(0, -1, 0);
+    dive.targetThrustForward.copy(dive.thrustForward);
+    const diveSpeedBefore = dive.velocity.length();
+    updatePlayer(dive, 0.25);
+    expect(dive.velocity.y).toBeLessThan(-0.5);
+    expect(dive.velocity.length()).toBeGreaterThan(diveSpeedBefore);
+
+    const climb = createInitialPlayerState();
+    climb.velocity.set(0, 0, GAME_CONFIG.ship.maxSpeed * 0.45);
+    climb.speed = climb.velocity.length();
+    climb.thrustForward.set(0, 1, 0);
+    climb.targetThrustForward.copy(climb.thrustForward);
+    const climbSpeedBefore = climb.velocity.length();
+    updatePlayer(climb, 0.25);
+    expect(climb.velocity.length()).toBeLessThan(climbSpeedBefore);
   });
 
   it('prioritizes chunk generation in front of the ship', () => {
