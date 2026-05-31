@@ -16,7 +16,7 @@ import type { InputState, LeafCell, Obstacle } from '../src/game/types';
 import { applyKeyboardSteering } from '../src/game/simulation/steering';
 import { bandForDangerLevel, depthBelowSurface, worldDangerLevel } from '../src/game/utils/depth';
 import { chunkGenerationRadius, fogChunkRenderRadius, fogVisibilityDistance, isChunkInsideViewFrustum } from '../src/game/utils/visibility';
-import { chunkKey, chunkBounds } from '../src/game/utils/chunk';
+import { chunkKey, chunkBounds, worldToChunkCoord } from '../src/game/utils/chunk';
 import { WORLD_SIZE, wrapChunkCoord, wrapPosition, shortestWrappedDelta, wrappedChunkDistance } from '../src/game/utils/worldTopology';
 import { faceSeed } from '../src/game/utils/hash';
 import { generatePortals } from '../src/game/content/portals';
@@ -45,6 +45,20 @@ function testInput(overrides: Partial<InputState> = {}): InputState {
     cameraYaw: 0,
     ...overrides,
   };
+}
+
+
+function spawnChunkCoord(): { x: number; y: number; z: number } {
+  return worldToChunkCoord(new Vector3(
+    GAME_CONFIG.world.spawn.x,
+    GAME_CONFIG.world.spawn.y,
+    GAME_CONFIG.world.spawn.z,
+  ));
+}
+
+function spawnChunkOffset(x = 0, y = 0, z = 0): { x: number; y: number; z: number } {
+  const base = spawnChunkCoord();
+  return { x: base.x + x, y: base.y + y, z: base.z + z };
 }
 
 function serializeChunk(seed: number, coord: { x: number; y: number; z: number }): string {
@@ -153,9 +167,9 @@ describe('ChunkGenerator', () => {
   });
 
   it('builds a chunk-level field cache for cheap terrain avoidance sampling', () => {
-    const bounds = chunkBounds({ x: 0, y: 0, z: 0 });
+    const bounds = chunkBounds(spawnChunkCoord());
     const cache = buildWorldFieldCache(bounds, 133742, GAME_CONFIG.world.meshStepMedium);
-    const sample = sampleCachedWorldField(cache, new Vector3(32, 32, 32));
+    const sample = sampleCachedWorldField(cache, new Vector3(GAME_CONFIG.world.spawn.x, GAME_CONFIG.world.spawn.y, GAME_CONFIG.world.spawn.z));
     expect(cache.clearance.length).toBeGreaterThan(0);
     expect(sample.clearance).toBeGreaterThan(0);
     expect(Number.isFinite(sample.danger)).toBe(true);
@@ -164,7 +178,7 @@ describe('ChunkGenerator', () => {
 
   it('snaps tunnel terrain obstacles to full octobox cells for greedy megacubes', () => {
     const generator = new ChunkGenerator(133742);
-    const chunk = generator.generate({ x: 0, y: -10, z: 0 });
+    const chunk = generator.generate(spawnChunkOffset(0, -10, 0));
     expect(chunk.obstacles.length).toBeGreaterThan(0);
     expect(chunk.obstacles.every((obstacle) => obstacle.type === 'box')).toBe(true);
     for (const obstacle of chunk.obstacles) {
@@ -184,7 +198,7 @@ describe('ChunkGenerator', () => {
 
   it('keeps a freer center in cave mode with 3x3x3 splitting', () => {
     const generator = new ChunkGenerator(133742);
-    const chunk = generator.generate({ x: 0, y: 0, z: 0 });
+    const chunk = generator.generate(spawnChunkCoord());
     const sorted = [...chunk.cells].sort((a, b) => b.fieldBias - a.fieldBias);
     const centralCells = sorted.slice(0, Math.max(1, Math.floor(sorted.length * 0.08)));
     const blockedCentral = centralCells.filter((cell) => cell.kind === 'obstacle').length;
@@ -211,7 +225,7 @@ describe('ChunkGenerator', () => {
 
   it('stops dense tunnel-wall subdivision before sub-passage leaves dominate deep chunks', () => {
     const generator = new ChunkGenerator(133742);
-    const { chunk, timings } = generator.generateProfiled({ x: 0, y: -10, z: 0 });
+    const { chunk, timings } = generator.generateProfiled(spawnChunkOffset(0, -10, 0));
     expect(timings.octoboxSolidWallEarlyStops ?? 0).toBeGreaterThan(0);
     expect(chunk.cells.length).toBeLessThan(4000);
     expect(chunk.cells.some((cell) => cell.kind === 'free')).toBe(true);
@@ -287,9 +301,9 @@ describe('ChunkGenerator', () => {
 
   it('raises world danger and obstacle density with depth', () => {
     const generator = new ChunkGenerator(133742);
-    const shallow = generator.generate({ x: 0, y: 0, z: 0 });
-    const aboveSpawn = generator.generate({ x: 0, y: 1, z: 0 });
-    const deep = generator.generate({ x: 0, y: -10, z: 0 });
+    const shallow = generator.generate(spawnChunkCoord());
+    const aboveSpawn = generator.generate(spawnChunkOffset(0, 1, 0));
+    const deep = generator.generate(spawnChunkOffset(0, -10, 0));
 
     expect(worldDangerLevel(GAME_CONFIG.world.spawn.y)).toBe(0);
     expect(depthBelowSurface(GAME_CONFIG.world.spawn.y)).toBe(0);
@@ -298,7 +312,7 @@ describe('ChunkGenerator', () => {
     expect(aboveSpawn.cells.some((cell) => cell.kind === 'free')).toBe(true);
     expect(worldDangerLevel(deep.bounds.max.y)).toBeGreaterThan(worldDangerLevel(shallow.bounds.max.y));
     expect(bandForDangerLevel(worldDangerLevel(deep.bounds.max.y)).label).toBe('PRESSURE TRENCH');
-    const deepNonCave = generator.generate({ x: 0, y: -10, z: 0 });
+    const deepNonCave = generator.generate(spawnChunkOffset(0, -10, 0));
     if (deepNonCave.obstacles.length > 0) {
       expect(deepNonCave.obstacles.length).toBeGreaterThanOrEqual(shallow.obstacles.length);
     }
@@ -465,12 +479,12 @@ describe('ChunkGenerator', () => {
 
   it('does not place mines inside obstacle terrain cells', () => {
     const generator = new ChunkGenerator(133742);
-    let chunk = generator.generate({ x: 0, y: -9, z: 0 });
+    let chunk = generator.generate(spawnChunkOffset(0, -9, 0));
     if (chunk.mines.length === 0) {
       for (let x = -1; x <= 1 && chunk.mines.length === 0; x += 1) {
         for (let y = -12; y <= -9 && chunk.mines.length === 0; y += 1) {
           for (let z = -1; z <= 1 && chunk.mines.length === 0; z += 1) {
-            chunk = generator.generate({ x, y, z });
+            chunk = generator.generate(spawnChunkOffset(x, y, z));
           }
         }
       }
@@ -484,13 +498,13 @@ describe('ChunkGenerator', () => {
 
   it('transitions deep mines through the active homing states', () => {
     const generator = new ChunkGenerator(133742);
-    let chunk = generator.generate({ x: 0, y: -9, z: 0 });
+    let chunk = generator.generate(spawnChunkOffset(0, -9, 0));
 
     if (chunk.mines.length === 0) {
       for (let x = -1; x <= 1 && chunk.mines.length === 0; x += 1) {
         for (let y = -12; y <= -9 && chunk.mines.length === 0; y += 1) {
           for (let z = -1; z <= 1 && chunk.mines.length === 0; z += 1) {
-            chunk = generator.generate({ x, y, z });
+            chunk = generator.generate(spawnChunkOffset(x, y, z));
           }
         }
       }
@@ -513,13 +527,13 @@ describe('ChunkGenerator', () => {
 
   it('telegraphs mine launch before firing', () => {
     const generator = new ChunkGenerator(133742);
-    let chunk = generator.generate({ x: 0, y: 0, z: 0 });
+    let chunk = generator.generate(spawnChunkCoord());
 
     if (chunk.mines.length === 0) {
       for (let x = -1; x <= 1 && chunk.mines.length === 0; x += 1) {
         for (let y = -1; y <= 1 && chunk.mines.length === 0; y += 1) {
           for (let z = -1; z <= 1 && chunk.mines.length === 0; z += 1) {
-            chunk = generator.generate({ x, y, z });
+            chunk = generator.generate(spawnChunkOffset(x, y, z));
           }
         }
       }

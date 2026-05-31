@@ -1,8 +1,20 @@
+import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { buildGreedyStaticMesh, type StaticBox } from '../src/game/content/greedyMesher';
 import { ChunkGenerator } from '../src/game/content/chunkGenerator';
 import { dehydrateChunk, hydrateChunk } from '../src/game/content/chunkPayload';
 import { GAME_CONFIG } from '../src/game/config';
+import { worldToChunkCoord } from '../src/game/utils/chunk';
+
+
+function spawnChunkOffset(x = 0, y = 0, z = 0): { x: number; y: number; z: number } {
+  const base = worldToChunkCoord(new Vector3(
+    GAME_CONFIG.world.spawn.x,
+    GAME_CONFIG.world.spawn.y,
+    GAME_CONFIG.world.spawn.z,
+  ));
+  return { x: base.x + x, y: base.y + y, z: base.z + z };
+}
 
 function unitBox(x: number, y: number, z: number): StaticBox {
   return { min: [x, y, z], max: [x + 1, y + 1, z + 1] };
@@ -85,7 +97,7 @@ describe('buildGreedyStaticMesh', () => {
   });
 
   it('attaches local typed mesh buffers to the serialized chunk payload', () => {
-    const chunk = new ChunkGenerator(133742).generate({ x: 0, y: -4, z: 0 });
+    const chunk = new ChunkGenerator(133742).generate(spawnChunkOffset(0, -4, 0));
     const restored = hydrateChunk(dehydrateChunk(chunk));
     const mesh = restored.staticMeshData;
 

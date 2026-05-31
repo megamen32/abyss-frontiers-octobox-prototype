@@ -40,7 +40,7 @@ import { createBlackHoleEntrance, createStaticChunkMesh, isRepresentedByStaticCh
 import { updateShipBank } from './shipBank';
 import { computeCameraRig, shipAnchorsToWorld } from './cameraRig';
 import { setFogFade } from './fogDither';
-import { shortestWrappedDelta } from '../utils/worldTopology';
+import { shortestWrappedDelta, WORLD_SIZE } from '../utils/worldTopology';
 import { MTLLoader } from 'three/examples/jsm/loaders/MTLLoader.js';
 import { OBJLoader } from 'three/examples/jsm/loaders/OBJLoader.js';
 
@@ -65,6 +65,12 @@ export class RenderApp {
   private readonly viewport = document.createElement('div');
   private readonly scene = new Scene();
   private readonly camera = new PerspectiveCamera(
+    GAME_CONFIG.camera.fov,
+    window.innerWidth / window.innerHeight,
+    0.1,
+    1500,
+  );
+  private readonly seamCamera = new PerspectiveCamera(
     GAME_CONFIG.camera.fov,
     window.innerWidth / window.innerHeight,
     0.1,
@@ -478,7 +484,7 @@ export class RenderApp {
     this.pools.mineSpikeMaterial.uniforms.uFogFar.value = this.smoothFogFar;
 
     const drawStart = performance.now();
-    this.renderer.render(this.scene, this.camera);
+    this.renderSceneWithWorldSeams();
     renderTimings.renderDrawMs = performance.now() - drawStart;
     renderTimings.renderMs = performance.now() - renderStart;
     renderTimings.drawCalls = this.renderer.info.render.calls;
@@ -1043,6 +1049,55 @@ export class RenderApp {
     return mesh;
   }
 
+
+  private renderSceneWithWorldSeams(): void {
+    const offsets = this.worldSeamOffsets(this.camera.position);
+    const originalWorldPosition = this.world.position.clone();
+    const originalAutoClear = this.renderer.autoClear;
+    const originalSkyVisible = this.skySphere.visible;
+    this.seamCamera.copy(this.camera);
+    this.seamCamera.position.copy(this.camera.position);
+    this.seamCamera.quaternion.copy(this.camera.quaternion);
+    this.seamCamera.updateMatrixWorld(true);
+
+    this.renderer.autoClear = true;
+    for (let index = 0; index < offsets.length; index += 1) {
+      const offset = offsets[index];
+      const isMainPass = index === offsets.length - 1;
+      this.world.position.copy(offset);
+      this.skySphere.visible = isMainPass || index === 0;
+      this.renderer.autoClear = index === 0;
+      this.renderer.render(this.scene, isMainPass ? this.camera : this.seamCamera);
+      this.renderer.autoClear = false;
+    }
+
+    this.skySphere.visible = originalSkyVisible;
+    this.world.position.copy(originalWorldPosition);
+    this.renderer.autoClear = originalAutoClear;
+  }
+
+  private worldSeamOffsets(reference: Vector3): Vector3[] {
+    const margin = Math.max(
+      GAME_CONFIG.world.chunkSize * (GAME_CONFIG.visuals.fogRenderRadiusChunks + 1.5),
+      GAME_CONFIG.camera.distance * 2,
+    );
+    const xs = seamAxisOffsets(reference.x, margin);
+    const ys = seamAxisOffsets(reference.y, margin);
+    const zs = seamAxisOffsets(reference.z, margin);
+    const offsets: Vector3[] = [];
+    for (const x of xs) {
+      for (const y of ys) {
+        for (const z of zs) {
+          if (x !== 0 || y !== 0 || z !== 0) {
+            offsets.push(new Vector3(x, y, z));
+          }
+        }
+      }
+    }
+    offsets.push(new Vector3(0, 0, 0));
+    return offsets;
+  }
+
   private updateDepthVisuals(dangerLevel: number, maxForwardChunkDist: number): void {
     const d = dangerLevel;
     const fogColor = new Color(GAME_CONFIG.visuals.fogColor).lerp(new Color(GAME_CONFIG.visuals.abyssFogColor), d);
@@ -1175,6 +1230,8 @@ export class RenderApp {
   private onResize = (): void => {
     this.camera.aspect = window.innerWidth / window.innerHeight;
     this.camera.updateProjectionMatrix();
+    this.seamCamera.aspect = this.camera.aspect;
+    this.seamCamera.updateProjectionMatrix();
     this.renderer.setSize(window.innerWidth, window.innerHeight);
   };
 }
@@ -1192,6 +1249,17 @@ function chunkDistance(a: ChunkCoord, b: ChunkCoord): number {
   return Math.max(dx, dy, dz);
 }
 
+
+
+function seamAxisOffsets(value: number, margin: number): number[] {
+  if (value < margin) {
+    return [-WORLD_SIZE, 0];
+  }
+  if (WORLD_SIZE - value < margin) {
+    return [WORLD_SIZE, 0];
+  }
+  return [0];
+}
 
 function terrainDetailSeed(chunkSeed: number, id: string): number {
   let hash = (chunkSeed ^ 2166136261) >>> 0;

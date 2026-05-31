@@ -104,7 +104,7 @@ export function skeletonNodeAt(coord: ChunkCoord, seed: number): SkeletonNode {
     wrapped.y * size + size * 0.5,
     wrapped.z * size + size * 0.5,
   );
-  if (wrapped.x === 0 && wrapped.y === 0 && wrapped.z === 0) {
+  if (isSpawnMacroCoord(wrapped)) {
     center.set(GAME_CONFIG.world.spawn.x, GAME_CONFIG.world.spawn.y, GAME_CONFIG.world.spawn.z);
   } else {
     center.x += (seededUnit(seed, wrapped, 11) - 0.5) * jitter;
@@ -119,6 +119,16 @@ export function skeletonNodeAt(coord: ChunkCoord, seed: number): SkeletonNode {
   };
   nodeCache.set(key, node);
   return node;
+}
+
+
+function isSpawnMacroCoord(coord: ChunkCoord): boolean {
+  const spawnMacro = skeletonMacroCoordForPosition(new Vector3(
+    GAME_CONFIG.world.spawn.x,
+    GAME_CONFIG.world.spawn.y,
+    GAME_CONFIG.world.spawn.z,
+  ));
+  return coord.x === spawnMacro.x && coord.y === spawnMacro.y && coord.z === spawnMacro.z;
 }
 
 export function skeletonEdgesForMacroCoord(coord: ChunkCoord, seed: number): SkeletonEdge[] {

@@ -156,9 +156,9 @@ export const GAME_CONFIG = {
     depthCellDensityBonus: 0.2,
     // Player spawn position in world units. Should land inside the first chunk (0–chunkSize).
     spawn: {
-      x: 32,
-      y: 32,
-      z: 32,
+      x: 16384,
+      y: 16384,
+      z: 16384,
     },
     // Radius of the cylindrical portal opening (units). Determines the passable hole between chunks.
     portalRadius: 4.5,
