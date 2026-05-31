@@ -385,6 +385,29 @@ describe('ChunkGenerator', () => {
     expect(tuning.turnInputSpeed).toBeCloseTo(GAME_CONFIG.camera.keyboardYawSpeed - 0.2);
   });
 
+
+
+  it('does not rotate steering target without speed', () => {
+    const player = createInitialPlayerState();
+    player.velocity.set(0, 0, 0);
+    player.speed = 0;
+    player.targetThrustForward.set(0, 0, 1);
+    const before = player.targetThrustForward.clone();
+    applyKeyboardSteering(player, testInput({ right: 1, forward: 1 }), 1);
+    expect(player.targetThrustForward.distanceTo(before)).toBeLessThan(0.000001);
+  });
+
+  it('reduces joystick turn authority by roughly three times at flight speed', () => {
+    const player = createInitialPlayerState();
+    player.velocity.set(0, 0, GAME_CONFIG.ship.maxSpeed);
+    player.speed = player.velocity.length();
+    player.targetThrustForward.set(0, 0, 1);
+    const turnSpeed = getRuntimeFlightTuning().turnInputSpeed;
+    applyKeyboardSteering(player, testInput({ right: 1 }), 1);
+    const angle = new Vector3(0, 0, 1).angleTo(player.targetThrustForward);
+    expect(angle).toBeCloseTo(turnSpeed / 3, 2);
+  });
+
   it('ship visual direction reacts to steering intent before velocity catches up', () => {
     const player = createInitialPlayerState();
     player.velocity.set(0, 0, GAME_CONFIG.ship.maxSpeed * 0.65);

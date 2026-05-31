@@ -5,11 +5,20 @@ import { getRuntimeFlightTuning } from './runtimeTuning';
 import { slerpVector } from './flightMath';
 
 const FALLBACK_RIGHT = new Vector3(1, 0, 0);
+const TURN_RATE_SCALE = 1 / 3;
+const TURN_AUTHORITY_FULL_SPEED = GAME_CONFIG.ship.maxSpeed * 0.3;
+const TURN_AUTHORITY_DEAD_SPEED = 0.05;
 
 export function applyKeyboardSteering(player: PlayerState, input: InputState, dt: number): void {
   const tuning = getRuntimeFlightTuning();
-  const yawDelta = input.right * tuning.turnInputSpeed * dt;
-  const pitchDelta = input.forward * tuning.turnInputSpeed * dt * 0.8;
+  const speed = player.velocity.length();
+  const speedAuthority = Math.max(
+    0,
+    Math.min(1, (speed - TURN_AUTHORITY_DEAD_SPEED) / TURN_AUTHORITY_FULL_SPEED),
+  );
+  const turnRate = tuning.turnInputSpeed * TURN_RATE_SCALE * speedAuthority;
+  const yawDelta = input.right * turnRate * dt;
+  const pitchDelta = input.forward * turnRate * dt * 0.8;
 
   if (Math.abs(yawDelta) > 0.0001 || Math.abs(pitchDelta) > 0.0001) {
     if (player.up.lengthSq() <= 0.0001) {
