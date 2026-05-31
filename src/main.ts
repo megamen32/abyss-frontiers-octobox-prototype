@@ -23,6 +23,9 @@ if (params.get('benchmark') === '1') {
 } else {
   const loader = new StartupLoader(root);
   const game = new Game(root);
+  installMobilePauseResume(root, () => {
+    (game as unknown as { togglePause: () => void }).togglePause();
+  });
   let finished = false;
   const finish = () => {
     if (finished) return;
@@ -38,4 +41,25 @@ if (params.get('benchmark') === '1') {
   }, 700);
   window.setTimeout(finish, 2400);
   game.start();
+}
+
+function installMobilePauseResume(parent: HTMLElement, resume: () => void): void {
+  let button: HTMLButtonElement | null = null;
+  const ensureButton = () => {
+    const card = parent.querySelector('.pause-card');
+    if (!(card instanceof HTMLElement)) return;
+    if (card.querySelector('.pause-resume-btn')) return;
+    button = document.createElement('button');
+    button.className = 'pause-resume-btn';
+    button.type = 'button';
+    button.textContent = 'Resume';
+    button.addEventListener('click', (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      resume();
+    });
+    card.append(button);
+  };
+  ensureButton();
+  new MutationObserver(ensureButton).observe(parent, { childList: true, subtree: true });
 }
