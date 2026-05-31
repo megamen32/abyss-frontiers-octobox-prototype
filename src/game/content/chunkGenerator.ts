@@ -218,15 +218,27 @@ function terrainStyleForChunk(coord: ChunkCoord, seed: number, bounds: ChunkData
     hash = Math.imul(hash, 16777619);
   }
   const r = ((hash >>> 0) % 10000) / 10000;
+  const deepMegacubeStart = GAME_CONFIG.world.chunkSize * 18;
+  const abyssalMegacubeStart = GAME_CONFIG.world.chunkSize * 32;
   if (depth < GAME_CONFIG.world.chunkSize * 1.5) {
-    if (r < 0.18) return 'mixed';
-    if (r < 0.28) return 'megacube';
-    if (r < 0.72) return 'rounded_cluster';
+    if (r < 0.24) return 'mixed';
+    if (r < 0.78) return 'rounded_cluster';
     return 'sparse_boulders';
   }
-  if (r < 0.12) return 'megacube';
+  if (depth < deepMegacubeStart) {
+    if (r < 0.26) return 'mixed';
+    if (r < 0.86) return 'rounded_cluster';
+    return 'sparse_boulders';
+  }
+  if (depth < abyssalMegacubeStart) {
+    if (r < 0.08) return 'megacube';
+    if (r < 0.28) return 'mixed';
+    if (r < 0.78) return 'rounded_cluster';
+    return 'sparse_boulders';
+  }
+  if (r < 0.18) return 'megacube';
   if (r < 0.36) return 'mixed';
-  if (r < 0.84) return 'rounded_cluster';
+  if (r < 0.8) return 'rounded_cluster';
   return 'sparse_boulders';
 }
 
