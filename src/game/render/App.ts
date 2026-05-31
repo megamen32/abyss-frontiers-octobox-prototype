@@ -114,6 +114,7 @@ export class RenderApp {
   private chunkDebugEnabled: boolean = GAME_CONFIG.visuals.debugEnabled;
   private debugUiVisible = false;
   private fogEnabled = true;
+  private cameraAutoCenterEnabled: boolean = GAME_CONFIG.camera.autoCenterEnabled;
   private smoothFogFar = GAME_CONFIG.world.chunkSize * 1.5;
   private pointerLocked = false;
   private orbitPointerId: number | null = null;
@@ -243,6 +244,10 @@ export class RenderApp {
     this.scene.fog = enabled ? this.sceneFog : null;
   }
 
+  setCameraAutoCenterEnabled(enabled: boolean): void {
+    this.cameraAutoCenterEnabled = enabled;
+  }
+
   applyGamepadCameraYaw(delta: number): void {
     this.applyCameraOrbitDelta(delta, 0, 1, 1);
   }
@@ -343,13 +348,14 @@ export class RenderApp {
     timings: DebugTimingSnapshot;
     autopilot: boolean;
     virtualJoystickEnabled: boolean;
+    cameraAutoCenterEnabled: boolean;
   }): void {
     const renderTimings: DebugTimingSnapshot = { ...frame.timings };
     const renderStart = performance.now();
     const desiredLookDirection = this.resolveDesiredLookDirection(frame.player);
     const orientation = orientationFromLook(desiredLookDirection);
     const now = performance.now() * 0.001;
-    if (now - this.cameraState.lastManualLookAt > GAME_CONFIG.camera.followLookDelay) {
+    if (this.cameraAutoCenterEnabled && now - this.cameraState.lastManualLookAt > GAME_CONFIG.camera.followLookDelay) {
       const autoBlend = 1 - Math.exp(-GAME_CONFIG.camera.followLookDamping * 0.016);
       this.cameraState.yaw = dampAngle(this.cameraState.yaw, orientation.yaw, autoBlend);
       this.cameraState.pitch = MathUtils.lerp(this.cameraState.pitch, orientation.pitch * 0.65, autoBlend);
@@ -545,6 +551,7 @@ export class RenderApp {
       paused: frame.paused,
       autopilot: frame.autopilot,
       virtualJoystickEnabled: frame.virtualJoystickEnabled,
+      cameraAutoCenterEnabled: frame.cameraAutoCenterEnabled,
       boidsDebug: frame.boidsDebugVisible ? this.boids?.debug : undefined,
     });
   }

@@ -36,6 +36,7 @@ const DEBUG_SETTINGS_KEYS = {
   boidsDebugVisible: 'abyss3.boidsDebugVisible',
   autopilot: 'abyss3.autopilot',
   virtualJoystickEnabled: 'abyss3.virtualJoystickEnabled',
+  cameraAutoCenterEnabled: 'abyss3.cameraAutoCenterEnabled',
 } as const;
 
 function readStoredBool(key: string, fallback: boolean): boolean {
@@ -84,6 +85,7 @@ export class Game {
   private readonly autopilot = new AutopilotBot();
   private readonly telemetry = new RuntimeTelemetry();
   private virtualJoystickEnabled = false;
+  private cameraAutoCenterEnabled: boolean = GAME_CONFIG.camera.autoCenterEnabled;
 
   constructor(root: HTMLElement) {
     this.debugEnabled = readStoredBool(DEBUG_SETTINGS_KEYS.debugEnabled, GAME_CONFIG.visuals.debugEnabled);
@@ -96,7 +98,9 @@ export class Game {
     }
     const isTouchDevice = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
     this.virtualJoystickEnabled = readStoredBool(DEBUG_SETTINGS_KEYS.virtualJoystickEnabled, isTouchDevice && GAME_CONFIG.virtualJoystick.enabled);
+    this.cameraAutoCenterEnabled = readStoredBool(DEBUG_SETTINGS_KEYS.cameraAutoCenterEnabled, GAME_CONFIG.camera.autoCenterEnabled);
     this.render = new RenderApp(root);
+    this.render.setCameraAutoCenterEnabled(this.cameraAutoCenterEnabled);
     this.render.setDebugEnabled(this.debugEnabled);
     this.render.setChunkDebugEnabled(this.chunkDebugEnabled);
     this.render.setDebugUiVisible(this.debugUiVisible);
@@ -114,6 +118,7 @@ export class Game {
       onToggleFog: (enabled) => this.setFogEnabled(enabled),
       onToggleBoidsDebug: (enabled) => this.setBoidsDebugVisible(enabled),
       onToggleAutopilot: (enabled) => this.setAutopilotEnabled(enabled),
+      onToggleCameraAutoCenter: (enabled) => this.setCameraAutoCenterEnabled(enabled),
     });
     if (this.virtualJoystickEnabled) {
       this.render.hud.setJoystickVisible(true);
@@ -239,6 +244,12 @@ export class Game {
     if (this.autopilot.isEnabled() !== enabled) {
       this.autopilot.toggle();
     }
+    this.persistDebugSettings();
+  }
+
+  private setCameraAutoCenterEnabled(enabled: boolean): void {
+    this.cameraAutoCenterEnabled = enabled;
+    this.render.setCameraAutoCenterEnabled(enabled);
     this.persistDebugSettings();
   }
 
@@ -371,6 +382,7 @@ export class Game {
       timings,
       autopilot: autopilotEnabled,
       virtualJoystickEnabled: this.virtualJoystickEnabled,
+      cameraAutoCenterEnabled: this.cameraAutoCenterEnabled,
     });
     this.profiler.addSample('renderMs', performance.now() - renderStart);
     this.profiler.addSample('frameMs', performance.now() - frameStart);

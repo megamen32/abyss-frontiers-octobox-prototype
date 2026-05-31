@@ -35,6 +35,7 @@ interface HudSnapshot {
   boidsDebug?: BoidsDebugStats;
   autopilot: boolean;
   virtualJoystickEnabled: boolean;
+  cameraAutoCenterEnabled: boolean;
 }
 
 const JS_DEADZONE = GAME_CONFIG.virtualJoystick.deadzone;
@@ -80,6 +81,7 @@ export class Hud {
   private fogMenuToggle!: HTMLInputElement;
   private boidsMenuToggle!: HTMLInputElement;
   private autopilotMenuToggle!: HTMLInputElement;
+  private cameraAutoCenterMenuToggle!: HTMLInputElement;
   private joystickMenuToggle!: HTMLInputElement;
   private readonly joystickEl = document.createElement('div');
   private readonly joystickThumb = document.createElement('div');
@@ -95,6 +97,7 @@ export class Hud {
   private onToggleFog: ((enabled: boolean) => void) | null = null;
   private onToggleBoidsDebug: ((enabled: boolean) => void) | null = null;
   private onToggleAutopilot: ((enabled: boolean) => void) | null = null;
+  private onToggleCameraAutoCenter: ((enabled: boolean) => void) | null = null;
   private joystickTouchId: number | null = null;
   private joystickBaseRect: DOMRect | null = null;
   private joystickVisible = false;
@@ -235,6 +238,10 @@ export class Hud {
             <span>Autopilot</span>
             <input type="checkbox" class="menu-toggle autopilot-toggle" />
           </label>
+          <label class="menu-row">
+            <span>Camera Auto Center</span>
+            <input type="checkbox" class="menu-toggle camera-center-toggle" />
+          </label>
         </div>
         <label class="menu-row">
           <span>Virtual Joystick</span>
@@ -276,6 +283,7 @@ export class Hud {
     this.fogMenuToggle = this.requirePauseToggle('.fog-toggle');
     this.boidsMenuToggle = this.requirePauseToggle('.boids-toggle');
     this.autopilotMenuToggle = this.requirePauseToggle('.autopilot-toggle');
+    this.cameraAutoCenterMenuToggle = this.requirePauseToggle('.camera-center-toggle');
     this.joystickMenuToggle = this.requirePauseToggle('.joystick-toggle');
     this.debugMenuToggle.addEventListener('change', () => this.onToggleDebug?.(this.debugMenuToggle.checked));
     this.fpsMenuToggle.addEventListener('change', () => this.onToggleFps?.(this.fpsMenuToggle.checked));
@@ -283,6 +291,7 @@ export class Hud {
     this.fogMenuToggle.addEventListener('change', () => this.onToggleFog?.(this.fogMenuToggle.checked));
     this.boidsMenuToggle.addEventListener('change', () => this.onToggleBoidsDebug?.(this.boidsMenuToggle.checked));
     this.autopilotMenuToggle.addEventListener('change', () => this.onToggleAutopilot?.(this.autopilotMenuToggle.checked));
+    this.cameraAutoCenterMenuToggle.addEventListener('change', () => this.onToggleCameraAutoCenter?.(this.cameraAutoCenterMenuToggle.checked));
     this.joystickMenuToggle.addEventListener('change', () => {
       this.setJoystickVisible(this.joystickMenuToggle.checked);
       this.onToggleJoystick?.(this.joystickMenuToggle.checked);
@@ -302,6 +311,7 @@ export class Hud {
     onToggleFog?: (enabled: boolean) => void;
     onToggleBoidsDebug?: (enabled: boolean) => void;
     onToggleAutopilot?: (enabled: boolean) => void;
+    onToggleCameraAutoCenter?: (enabled: boolean) => void;
   }): void {
     this.onRestart = callbacks.onRestart;
     this.onPause = callbacks.onPause ?? null;
@@ -312,6 +322,7 @@ export class Hud {
     this.onToggleFog = callbacks.onToggleFog ?? null;
     this.onToggleBoidsDebug = callbacks.onToggleBoidsDebug ?? null;
     this.onToggleAutopilot = callbacks.onToggleAutopilot ?? null;
+    this.onToggleCameraAutoCenter = callbacks.onToggleCameraAutoCenter ?? null;
   }
 
   setJoystickVisible(visible: boolean): void {
@@ -448,6 +459,7 @@ export class Hud {
     this.fogMenuToggle.checked = s.fogEnabled;
     this.boidsMenuToggle.checked = s.boidsDebugVisible;
     this.autopilotMenuToggle.checked = s.autopilot;
+    this.cameraAutoCenterMenuToggle.checked = s.cameraAutoCenterEnabled;
     this.depthValue.textContent = 'DEPTH';
     this.depthBandEl.textContent = s.depthBand;
     const worldMax = Math.round(s.worldSize);

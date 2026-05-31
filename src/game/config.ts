@@ -62,11 +62,12 @@ export const GAME_CONFIG = {
     // Exponential smoothing factor for camera position and lookAt. Lower = more lag, higher = snappier.
     // Used as the rate in: blend = 1 - exp(-k * smoothness * dt).
     smoothness: 0.8,
-    // Seconds of delay before the camera lookAt direction catches up to the ship heading. Creates
-    // the feeling that the camera is "dragged" behind the ship's nose on turns.
-    followLookDelay: 0.00022,
-    // Damping rate for lookAt direction lag. Higher values make the lag dissipate faster.
-    followLookDamping: 40.8,
+    // Whether the camera should softly recenter after the player stops manual orbiting.
+    autoCenterEnabled: true,
+    // Seconds of no manual camera input before the orbit starts recentering to ship heading.
+    followLookDelay: 2.0,
+    // Damping rate for orbit recentering. Low values keep the correction soft.
+    followLookDamping: 1.65,
     // Keyboard yaw orbit speed (rad/s) when the player rotates the camera with arrow keys.
     keyboardYawSpeed: 1.8,
     // Keyboard pitch orbit speed (rad/s). Moves camera up/down around the ship.
