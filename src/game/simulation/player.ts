@@ -8,6 +8,9 @@ import { getRuntimeFlightTuning } from './runtimeTuning';
 
 const SOFT_TURN_ANGLE = MathUtils.degToRad(GAME_CONFIG.ship.softTurnAngleDeg);
 const STALL_ANGLE = MathUtils.degToRad(GAME_CONFIG.ship.stallAngleDeg);
+const RECOVERY_TARGET_SPEED = GAME_CONFIG.ship.maxSpeed * 0.62;
+const RECOVERY_BOOST = 18;
+const CRUISE_ACCEL_SCALE = 0.18;
 
 export function createInitialPlayerState(): PlayerState {
   const spawnDir = new Vector3(0, 0, 1);
@@ -50,17 +53,22 @@ export function updatePlayer(player: PlayerState, dt: number): void {
   const turnRatio = MathUtils.clamp(turnAngle / STALL_ANGLE, 0, 1);
   player.stallAmount = smoothstep(SOFT_TURN_ANGLE, STALL_ANGLE, turnAngle);
 
+  const speed = player.velocity.length();
+  const speedRatio = MathUtils.clamp(speed / GAME_CONFIG.ship.maxSpeed, 0, 1);
+  const recoveryNeed = MathUtils.clamp((RECOVERY_TARGET_SPEED - speed) / RECOVERY_TARGET_SPEED, 0, 1);
+  const recoveryFromTurn = smoothstep(MathUtils.degToRad(18), STALL_ANGLE, turnAngle);
+  const recoveryAcceleration = RECOVERY_BOOST * recoveryNeed * recoveryFromTurn;
+  const cruiseAcceleration = baseAcceleration * CRUISE_ACCEL_SCALE * MathUtils.lerp(1, 0.28, speedRatio);
   const thrustEfficiency = MathUtils.lerp(1, GAME_CONFIG.ship.thrustEfficiencyAtFullStall, player.stallAmount);
-  const speedRatio = MathUtils.clamp(player.velocity.length() / GAME_CONFIG.ship.maxSpeed, 0, 1);
   const speedLimitDrag = speedRatio > 0.8
     ? ((speedRatio - 0.8) / 0.2) ** 2 * GAME_CONFIG.ship.speedLimitExtraDrag
     : 0;
-  const totalDrag = tuning.baseDrag
-    + turnRatio * GAME_CONFIG.ship.turnDrag
-    + player.stallAmount * GAME_CONFIG.ship.stallDrag
+  const totalDrag = tuning.baseDrag * 0.55
+    + turnRatio * GAME_CONFIG.ship.turnDrag * 0.45
+    + player.stallAmount * GAME_CONFIG.ship.stallDrag * 0.38
     + speedLimitDrag;
 
-  player.velocity.addScaledVector(player.thrustForward, baseAcceleration * thrustEfficiency * dt);
+  player.velocity.addScaledVector(player.thrustForward, (cruiseAcceleration + recoveryAcceleration) * thrustEfficiency * dt);
   player.velocity.multiplyScalar(Math.max(0, 1 - totalDrag * dt));
   clampLength(player.velocity, GAME_CONFIG.ship.maxSpeed);
 
