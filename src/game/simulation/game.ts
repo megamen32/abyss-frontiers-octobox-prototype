@@ -108,6 +108,7 @@ export class Game {
     this.render.hud.setCallbacks({
       onRestart: () => this.restart(),
       onPause: () => this.togglePause(),
+      onResume: () => { this.paused = false; },
       onToggleJoystick: (enabled) => {
         this.virtualJoystickEnabled = enabled;
         writeStoredBool(DEBUG_SETTINGS_KEYS.virtualJoystickEnabled, enabled);
