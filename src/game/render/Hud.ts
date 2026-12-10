@@ -90,6 +90,7 @@ export class Hud {
 
   private onRestart: (() => void) | null = null;
   private onPause: (() => void) | null = null;
+  private onResume: (() => void) | null = null;
   private onToggleJoystick: ((enabled: boolean) => void) | null = null;
   private onToggleDebug: ((enabled: boolean) => void) | null = null;
   private onToggleFps: ((enabled: boolean) => void) | null = null;
@@ -252,7 +253,7 @@ export class Hud {
     const closePause = (event: Event) => {
       event.preventDefault();
       event.stopPropagation();
-      this.onPause?.();
+      this.onResume?.();
     };
     this.pauseOverlay.addEventListener('click', (event) => {
       if (event.target === this.pauseOverlay) {
@@ -304,6 +305,7 @@ export class Hud {
   setCallbacks(callbacks: {
     onRestart: () => void;
     onPause?: () => void;
+    onResume: () => void;
     onToggleJoystick?: (enabled: boolean) => void;
     onToggleDebug?: (enabled: boolean) => void;
     onToggleFps?: (enabled: boolean) => void;
@@ -315,6 +317,7 @@ export class Hud {
   }): void {
     this.onRestart = callbacks.onRestart;
     this.onPause = callbacks.onPause ?? null;
+    this.onResume = callbacks.onResume;
     this.onToggleJoystick = callbacks.onToggleJoystick ?? null;
     this.onToggleDebug = callbacks.onToggleDebug ?? null;
     this.onToggleFps = callbacks.onToggleFps ?? null;
